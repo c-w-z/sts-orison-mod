@@ -14,8 +14,8 @@ out/
 target/
 dependency-reduced-pom.xml
 
-# Slay the Spire runtime log
-/sendToDevs/logs/SlayTheSpire.log
+# Slay the Spire diagnostic output
+/sendToDevs/
 
 # Mobile Tools for Java (J2ME)
 .mtj.tmp/
