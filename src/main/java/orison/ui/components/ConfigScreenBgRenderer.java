@@ -17,7 +17,6 @@ import com.megacrit.cardcrawl.helpers.ImageMaster;
 import com.megacrit.cardcrawl.helpers.input.InputHelper;
 
 import orison.core.configs.JsonConfig;
-import orison.core.configs.OrisonConfig;
 import orison.utils.TexLoader;
 
 public class ConfigScreenBgRenderer {
@@ -37,7 +36,7 @@ public class ConfigScreenBgRenderer {
         bgTextures = new ArrayList<>();
         for (int i = 0; i <= MAX_BG_INDEX; i++)
             bgTextures.add(null);
-        currentBgIndex = clamp(JsonConfig.getConfig().CONFIG_SCREEN_BG, 0, MAX_BG_INDEX);
+        currentBgIndex = clamp(JsonConfig.background(), 0, MAX_BG_INDEX);
         if (currentBgIndex != 0) {
             bg = TexLoader.getTexture(makeUIPath("OrisonConfigScreen/bg/" + currentBgIndex + ".png"));
             bgTextures.set(currentBgIndex, bg);
@@ -68,18 +67,11 @@ public class ConfigScreenBgRenderer {
         renderBackgroundChoice(sb);
     }
 
-    private void prevBackground() {
-        // currentBgIndex = (currentBgIndex-1 + MAX_BG_INDEX+1) % (MAX_BG_INDEX+1);
-        currentBgIndex = (currentBgIndex + MAX_BG_INDEX) % (MAX_BG_INDEX + 1);
-        bg = bgTextures.get(currentBgIndex);
-        if (bg == null && currentBgIndex != 0) {
-            bg = TexLoader.getTexture(makeUIPath("OrisonConfigScreen/bg/" + currentBgIndex + ".png"));
-            bgTextures.set(currentBgIndex, bg);
-        }
-    }
-
-    private void nextBackground() {
-        currentBgIndex = (currentBgIndex + 1) % (MAX_BG_INDEX + 1);
+    private void changeBackground(int direction) {
+        int index = (currentBgIndex + direction + MAX_BG_INDEX + 1) % (MAX_BG_INDEX + 1);
+        if (!JsonConfig.setBackground(index))
+            return;
+        currentBgIndex = index;
         bg = bgTextures.get(currentBgIndex);
         if (bg == null && currentBgIndex != 0) {
             bg = TexLoader.getTexture(makeUIPath("OrisonConfigScreen/bg/" + currentBgIndex + ".png"));
@@ -94,19 +86,13 @@ public class ConfigScreenBgRenderer {
         if (prevBgHb.clicked) {
             prevBgHb.clicked = false;
             CardCrawlGame.sound.play("UI_CLICK_1");
-            prevBackground();
-            // OrisonConfig.Preference.save(OrisonConfig.Preference.ID_CONFIG_SCREEN_BG, currentBgIndex);
-            JsonConfig.getConfig().CONFIG_SCREEN_BG = currentBgIndex;
-            JsonConfig.save();
+            changeBackground(-1);
         }
 
         if (nextBgHb.clicked) {
             nextBgHb.clicked = false;
             CardCrawlGame.sound.play("UI_CLICK_1");
-            nextBackground();
-            // OrisonConfig.Preference.save(OrisonConfig.Preference.ID_CONFIG_SCREEN_BG, currentBgIndex);
-            JsonConfig.getConfig().CONFIG_SCREEN_BG = currentBgIndex;
-            JsonConfig.save();
+            changeBackground(1);
         }
 
         if (InputHelper.justClickedLeft) {

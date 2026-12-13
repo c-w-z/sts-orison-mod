@@ -20,7 +20,8 @@ import com.megacrit.cardcrawl.rooms.TreasureRoom;
 import basemod.Pair;
 import orison.core.abstracts.AbstractOrison;
 import orison.core.abstracts.AbstractOrisonReward;
-import orison.core.configs.OrisonConfig;
+import orison.core.configs.JsonConfig;
+import orison.core.configs.JsonConfigData;
 import orison.core.libs.OrisonLib;
 import orison.core.patches.RewardTypePatch;
 import orison.core.savables.OrisonRng;
@@ -78,19 +79,20 @@ public class RandomOrisonReward extends AbstractOrisonReward {
         cardsToApplyOrison.addAll(withOrisoCards);
 
         AbstractRoom room = AbstractDungeon.getCurrRoom();
+        JsonConfigData settings = JsonConfig.getConfig();
+        float advChance = 0F;
+        if (room instanceof MonsterRoomBoss)
+            advChance = settings.BOSS_DROP_ORISON_ADV_CHANCE;
+        else if (room instanceof MonsterRoomElite)
+            advChance = settings.ELITE_DROP_ORISON_ADV_CHANCE;
+        else if (room instanceof MonsterRoom)
+            advChance = settings.MONSTER_DROP_ORISON_ADV_CHANCE;
+        else if (room instanceof TreasureRoom)
+            advChance = settings.TREASURE_DROP_ORISON_ADV_CHANCE;
+
         for (AbstractOrison o : orisons) {
-            if (o.adv)
-                continue;
-            float advChance = 0F;
-            if (room instanceof MonsterRoomBoss)
-                advChance += OrisonConfig.Reward.BOSS_DROP_ORISON_ADV_CHANCE;
-            else if (room instanceof MonsterRoomElite)
-                advChance += OrisonConfig.Reward.ELITE_DROP_ORISON_ADV_CHANCE;
-            else if (room instanceof MonsterRoom)
-                advChance += OrisonConfig.Reward.MONSTER_DROP_ORISON_ADV_CHANCE;
-            else if (room instanceof TreasureRoom)
-                advChance += OrisonConfig.Reward.TREASURE_DROP_ORISON_ADV_CHANCE;
-            o.adv = OrisonRng.get().randomBoolean(advChance);
+            if (!o.adv)
+                o.adv = OrisonRng.get().randomBoolean(advChance);
         }
     }
 }

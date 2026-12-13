@@ -32,12 +32,6 @@ public class GeneralUtils {
         return Math.max(min, Math.min(v, max));
     }
 
-    public static String listToString(List<Integer> list) {
-        return list.stream()
-                .map(String::valueOf)
-                .collect(Collectors.joining(","));
-    }
-
     public static List<Integer> stringToIntList(String s) {
         if (s == null || s.isEmpty())
             return new ArrayList<>();

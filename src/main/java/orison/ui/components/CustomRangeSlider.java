@@ -36,6 +36,7 @@ public class CustomRangeSlider implements ConfigUIElement {
     public Hitbox hb;
     public Hitbox bgHb;
     private boolean sliderGrabbed = false;
+    private float dragStartValue;
 
     private DecimalFormat df;
     private Consumer<Float> onChange;
@@ -112,37 +113,38 @@ public class CustomRangeSlider implements ConfigUIElement {
                     this.x = L_X + SLIDE_W;
 
                 setNormalizedValue((this.x - L_X) / SLIDE_W);
-                modifyValue();
             } else {
                 this.sliderGrabbed = false;
+                modifyValue(dragStartValue);
             }
-        } else if (InputHelper.justClickedLeft) {
-            if (this.hb.hovered || this.bgHb.hovered)
-                this.sliderGrabbed = true;
+        } else if (InputHelper.justClickedLeft && (this.hb.hovered || this.bgHb.hovered)) {
+            this.sliderGrabbed = true;
+            dragStartValue = value;
         }
 
         if (Settings.isControllerMode && this.bgHb.hovered) {
+            float previous = value;
             if (CInputActionSet.inspectLeft.isJustPressed()) {
                 this.x -= 5.0F * Settings.scale;
                 if (this.x < L_X)
                     this.x = L_X;
                 setNormalizedValue((this.x - L_X) / SLIDE_W);
-                modifyValue();
+                modifyValue(previous);
             } else if (CInputActionSet.inspectRight.isJustPressed()) {
                 this.x += 5.0F * Settings.scale;
                 if (this.x > L_X + SLIDE_W)
                     this.x = L_X + SLIDE_W;
                 setNormalizedValue((this.x - L_X) / SLIDE_W);
-                modifyValue();
+                modifyValue(previous);
             }
         }
     }
 
-    private void modifyValue() {
-        if (onChange != null) {
-            float rounded = (float) (Math.round(value * Math.pow(10, precision)) / Math.pow(10, precision));
-            onChange.accept(rounded);
-        }
+    private void modifyValue(float previous) {
+        double scale = Math.pow(10, precision);
+        long rounded = Math.round(value * scale);
+        if (onChange != null && rounded != Math.round(previous * scale))
+            onChange.accept((float) (rounded / scale));
     }
 
     @Override

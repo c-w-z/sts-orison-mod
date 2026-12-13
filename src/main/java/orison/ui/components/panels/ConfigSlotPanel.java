@@ -6,7 +6,6 @@ import java.util.Map;
 
 import com.megacrit.cardcrawl.core.CardCrawlGame;
 
-import orison.core.configs.OrisonConfig;
 import orison.ui.components.TextConfig;
 
 public class ConfigSlotPanel extends ConfigOptionPanel {
@@ -20,25 +19,25 @@ public class ConfigSlotPanel extends ConfigOptionPanel {
         super(x, rightX, y);
 
         addOption(new TextConfig(x, rightX - rightPadding, nextYPos,
-                configTextDict.get(OrisonConfig.Reward.ID_TREASURE_DROP_ORISON_ADV_CHANCE),
+                configTextDict.get("TREASURE_DROP_ORISON_ADV_CHANCE"),
                 "LoadConfigButton", 0));
 
         addOption(new TextConfig(x, rightX - rightPadding, nextYPos,
-                configTextDict.get(OrisonConfig.Reward.ID_TREASURE_DROP_ORISON_ADV_CHANCE),
+                configTextDict.get("TREASURE_DROP_ORISON_ADV_CHANCE"),
                 "LoadConfigButton", 1));
 
         addOption(new TextConfig(x, rightX - rightPadding, nextYPos,
-                configTextDict.get(OrisonConfig.Reward.ID_TREASURE_DROP_ORISON_ADV_CHANCE),
+                configTextDict.get("TREASURE_DROP_ORISON_ADV_CHANCE"),
                 "SaveConfigButton", 0));
         addOption(new TextConfig(x, rightX - rightPadding, nextYPos,
-                configTextDict.get(OrisonConfig.Reward.ID_TREASURE_DROP_ORISON_ADV_CHANCE),
+                configTextDict.get("TREASURE_DROP_ORISON_ADV_CHANCE"),
                 "LoadConfigButton", 2));
 
         addOption(new TextConfig(x, rightX - rightPadding, nextYPos,
-                configTextDict.get(OrisonConfig.Reward.ID_TREASURE_DROP_ORISON_ADV_CHANCE),
+                configTextDict.get("TREASURE_DROP_ORISON_ADV_CHANCE"),
                 "SaveConfigButton", 1));
         addOption(new TextConfig(x, rightX - rightPadding, nextYPos,
-                configTextDict.get(OrisonConfig.Reward.ID_TREASURE_DROP_ORISON_ADV_CHANCE),
+                configTextDict.get("TREASURE_DROP_ORISON_ADV_CHANCE"),
                 "LoadConfigButton", 3));
 
         init();

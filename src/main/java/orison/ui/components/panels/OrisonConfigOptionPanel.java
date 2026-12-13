@@ -8,7 +8,6 @@ import com.megacrit.cardcrawl.core.CardCrawlGame;
 import static orison.core.OrisonMod.makeID;
 import orison.core.abstracts.AbstractOrison;
 import orison.core.abstracts.AbstractOrison.UseType;
-import orison.core.configs.OrisonConfig;
 import orison.core.libs.EventLib;
 import orison.ui.components.TextConfig;
 
@@ -22,13 +21,13 @@ public class OrisonConfigOptionPanel extends ConfigOptionPanel {
 
         if (orison.eventID != null && !orison.eventID.isEmpty()) {
             addOption(new TextConfig(x, rightX, nextYPos,
-                configTextDict.get(OrisonConfig.EventEnable.class.getSimpleName()),
+                configTextDict.get("EventEnable"),
                 EventLib.getEnable(orison.eventID),
                 v -> EventLib.saveEnable(orison.eventID, v))
                 .setBg(false).setShowOption(() -> !orison.adv));
         } else {
             addOption(new TextConfig(x, rightX, nextYPos,
-                configTextDict.get(OrisonConfig.OrisonRarity.class.getSimpleName()),
+                configTextDict.get("OrisonRarity"),
                 orison.getRarity(),
                 0F, 2F, 1, false,
                 v -> orison.saveRarity(v))
@@ -36,11 +35,11 @@ public class OrisonConfigOptionPanel extends ConfigOptionPanel {
         }
 
         addOption(new TextConfig(x, rightX, nextYPos,
-                configTextDict.get(OrisonConfig.OrisonUseType.class.getSimpleName()),
+                configTextDict.get("OrisonUseType"),
                 orison).setBg(false).setShowOption(() -> orison.canSetUseType()));
 
         addOption(new TextConfig(x, rightX, nextYPos,
-                configTextDict.get(OrisonConfig.OrisonUseLimit.class.getSimpleName()),
+                configTextDict.get("OrisonUseLimit"),
                 orison.getUseLimit(),
                 1, 10, 0, false,
                 v -> orison.saveUseLimit(MathUtils.round(v)))
@@ -50,7 +49,7 @@ public class OrisonConfigOptionPanel extends ConfigOptionPanel {
         for (int i = 0; i < orison.getValueCount(); i++) {
             final int index = i;
             addOption(new TextConfig(x, rightX, nextYPos,
-                    String.format(configTextDict.get(OrisonConfig.OrisonValues.class.getSimpleName()), index + 1),
+                    String.format(configTextDict.get("OrisonValues"), index + 1),
                     orison.getValue(index),
                     orison.getValueMinForConfig(index), orison.getValueMaxForConfig(index),
                     0, false,

@@ -18,7 +18,6 @@ import com.megacrit.cardcrawl.screens.mainMenu.MenuCancelButton;
 import com.megacrit.cardcrawl.screens.mainMenu.ScrollBar;
 import com.megacrit.cardcrawl.screens.mainMenu.ScrollBarListener;
 
-import orison.core.configs.OrisonConfig;
 import orison.core.configs.Version;
 import orison.core.interfaces.ConfigUIElement;
 import orison.extensions.vanilla.VanillaExtension;
@@ -58,6 +57,8 @@ public class OrisonConfigScreen implements ScrollBarListener {
 
     /* ===== UI ===== */
     private List<ConfigUIElement> scrollables;
+    private final GlobalConfigOptionPanel globalConfig;
+    private boolean refreshSettings;
     protected float realHeight;
     protected float nextYPos;
 
@@ -73,7 +74,8 @@ public class OrisonConfigScreen implements ScrollBarListener {
         addOption(new TextLabel(DRAW_START_X, nextYPos, TEXT[2]));
         addOption(new OrisonDisplay(ORISON_DISPLAY_CENTER_X, nextYPos, VanillaExtension.eventOrisons, false));
         addOption(new TextLabel(DRAW_START_X, nextYPos, TEXT[0]));
-        addOption(new GlobalConfigOptionPanel(DRAW_START_X, DRAW_END_X, nextYPos));
+        globalConfig = new GlobalConfigOptionPanel(DRAW_START_X, DRAW_END_X, nextYPos);
+        addOption(globalConfig);
         addOption(new ConfigSlotPanel(DRAW_START_X, DRAW_END_X, nextYPos));
 
         calculateScrollBounds();
@@ -107,6 +109,10 @@ public class OrisonConfigScreen implements ScrollBarListener {
         bgRenderer.close();
     }
 
+    public void refreshSettings() {
+        refreshSettings = true;
+    }
+
     public void update() {
         bgRenderer.update();
 
@@ -119,9 +125,15 @@ public class OrisonConfigScreen implements ScrollBarListener {
 
         float height = 0;
         for (int i = 0; i < scrollables.size(); i++) {
-            scrollables.get(i).setTargetY(DRAW_START_Y - height - i * ELEMENT_GAP + scrollY);
-            height += scrollables.get(i).getHeight();
-            scrollables.get(i).update();
+            ConfigUIElement element = scrollables.get(i);
+            float top = DRAW_START_Y - height - i * ELEMENT_GAP + scrollY;
+            if (element == globalConfig && refreshSettings) {
+                globalConfig.refresh(top);
+                refreshSettings = false;
+            }
+            element.setTargetY(top);
+            height += element.getHeight();
+            element.update();
         }
 
         cancelButton.update();

@@ -1,0 +1,136 @@
+package orison.core.configs;
+
+import static org.junit.Assert.*;
+
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.Arrays;
+
+import org.junit.Rule;
+import org.junit.Test;
+import org.junit.rules.TemporaryFolder;
+
+import orison.core.abstracts.AbstractOrison.UseType;
+import orison.core.configs.JsonConfig.Preset;
+import orison.core.configs.JsonConfigData.OrisonData;
+
+public class SettingsStoreTest {
+    private static final String ID = "orison:Test";
+    private static final String EVENT = "orison:Event";
+
+    @Rule public TemporaryFolder folder = new TemporaryFolder();
+
+    @Test
+    public void appliesCopiesAndKeepsPreferencesSeparateAcrossRestarts() throws IOException {
+        Path file = path("settings.json");
+        SettingsStore store = new SettingsStore(file, defaults());
+        assertFalse(store.hasError());
+        assertEquals(Preset.CLASSIC, store.activePreset());
+        assertEquals(1F, store.active().ELITE_DROP_ORISON_CHANCE, 0F);
+        assertFalse(store.apply(Preset.CUSTOM_1));
+        assertFalse(Files.exists(file));
+
+        assertTrue(store.setBackground(3));
+        assertTrue(store.apply(Preset.BALANCED));
+        assertEquals(0.75F, store.active().ELITE_DROP_ORISON_CHANCE, 0F);
+        store.edit(s -> {
+            s.getOrisonData(ID, true).values.set(0, 42);
+            s.eventEnabledMap.put(EVENT, false);
+        });
+        assertNull(store.activePreset());
+        assertTrue(store.hasUnsavedPresetChanges());
+        assertTrue(store.savePreset(Preset.CUSTOM_1));
+        assertFalse(store.hasUnsavedPresetChanges());
+        store.edit(s -> s.getOrisonData(ID, true).values.set(0, 19));
+        assertTrue(store.hasUnsavedPresetChanges());
+        assertTrue(store.apply(Preset.CUSTOM_1));
+        assertEquals(Integer.valueOf(42), store.active().getOrisonData(ID, true).values.get(0));
+        assertEquals(Boolean.FALSE, store.active().eventEnabledMap.get(EVENT));
+        assertEquals(3, store.background());
+
+        SettingsStore reopened = new SettingsStore(file, defaults());
+        assertEquals(Preset.CUSTOM_1, reopened.activePreset());
+        assertEquals(3, reopened.background());
+        assertEquals(Integer.valueOf(42), reopened.active().getOrisonData(ID, true).values.get(0));
+        assertTrue(reopened.apply(Preset.BALANCED));
+        assertEquals(Integer.valueOf(10), reopened.active().getOrisonData(ID, true).values.get(0));
+        assertTrue(reopened.active().eventEnabledMap.getOrDefault(EVENT, true));
+        assertTrue(reopened.apply(Preset.CUSTOM_1));
+        assertEquals(Integer.valueOf(42), reopened.active().getOrisonData(ID, true).values.get(0));
+    }
+
+    @Test
+    public void migratesTheOldUiValuesWithoutRewritingAnyLegacyFiles() throws IOException {
+        String reward = "ELITE_DROP_ORISON_CHANCE=0.4\n";
+        String values = "orison\\:Test_adv=12\n";
+        String oldJson = "{\"CONFIG_SCREEN_BG\":2,\"ELITE_DROP_ORISON_CHANCE\":1,"
+                + "\"advOrisonDataMap\":{\"orison:Test\":{\"values\":[10],\"useLimit\":4}}}";
+        write("Reward.properties", reward);
+        write("OrisonValues.properties", values);
+        write("EventEnable.properties", "orison\\:Event=false\n");
+        write("OrisonUseLimit.properties", "orison\\:Test_adv=2\n");
+        write("config.json", oldJson);
+        write("customConfig1.json", "{\"BOSS_DROP_ORISON_ADV_CHANCE\":0.1}");
+
+        SettingsStore store = new SettingsStore(path("settings.json"), defaults());
+        assertFalse(store.hasError());
+        assertEquals(0.4F, store.active().ELITE_DROP_ORISON_CHANCE, 0F);
+        assertEquals(Integer.valueOf(12), store.active().getOrisonData(ID, true).values.get(0));
+        assertEquals(Integer.valueOf(4), store.active().getOrisonData(ID, true).useLimit);
+        assertEquals(Integer.valueOf(5), store.active().getOrisonData(ID, false).values.get(0));
+        assertEquals(Boolean.FALSE, store.active().eventEnabledMap.get(EVENT));
+        assertEquals(2, store.background());
+        assertArrayEquals(reward.getBytes(StandardCharsets.UTF_8), Files.readAllBytes(path("Reward.properties")));
+        assertArrayEquals(values.getBytes(StandardCharsets.UTF_8), Files.readAllBytes(path("OrisonValues.properties")));
+        assertArrayEquals(oldJson.getBytes(StandardCharsets.UTF_8), Files.readAllBytes(path("config.json")));
+
+        SettingsStore reopened = new SettingsStore(path("settings.json"), defaults());
+        assertEquals(0.4F, reopened.active().ELITE_DROP_ORISON_CHANCE, 0F);
+        assertTrue(reopened.apply(Preset.CUSTOM_2));
+        assertEquals(0.1F, reopened.active().BOSS_DROP_ORISON_ADV_CHANCE, 0F);
+    }
+
+    @Test
+    public void doesNotOverwriteMalformedOrNewerSettings() throws IOException {
+        for (String text : Arrays.asList("{", "{\"schemaVersion\":99,\"active\":{}}")) {
+            write("settings.json", text);
+            SettingsStore store = new SettingsStore(path("settings.json"), defaults());
+            assertTrue(store.hasError());
+            assertFalse(store.apply(Preset.BALANCED));
+            assertEquals(Preset.CLASSIC, store.activePreset());
+            assertArrayEquals(text.getBytes(StandardCharsets.UTF_8), Files.readAllBytes(path("settings.json")));
+        }
+    }
+
+    @Test
+    public void failedSaveLeavesBothActiveAndPersistedSettingsUnchanged() throws IOException {
+        Path file = path("settings.json");
+        SettingsStore store = new SettingsStore(file, defaults());
+        assertTrue(store.apply(Preset.BALANCED));
+        byte[] previous = Files.readAllBytes(file);
+        Files.createDirectory(path("settings.json.tmp"));
+
+        assertFalse(store.apply(Preset.CLASSIC));
+        assertTrue(store.hasError());
+        assertEquals(Preset.BALANCED, store.activePreset());
+        assertArrayEquals(previous, Files.readAllBytes(file));
+    }
+
+    private Path path(String name) {
+        return folder.getRoot().toPath().resolve(name);
+    }
+
+    private void write(String name, String content) throws IOException {
+        Files.write(path(name), content.getBytes(StandardCharsets.UTF_8));
+    }
+
+    private static JsonConfigData defaults() {
+        JsonConfigData first = new JsonConfigData();
+        first.orisonDataMap.put(ID, new OrisonData(new ArrayList<>(Arrays.asList(5)), UseType.INFINITE, 1, 1F));
+        first.advOrisonDataMap.put(ID, new OrisonData(new ArrayList<>(Arrays.asList(10)), UseType.INFINITE, 1, 1F));
+        return first;
+    }
+}
