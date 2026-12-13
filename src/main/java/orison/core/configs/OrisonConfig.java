@@ -84,8 +84,9 @@ final class OrisonConfig {
             if (saved != null)
                 slots[i] = SettingsStore.GSON.fromJson(saved, JsonConfigData.class);
         }
-        int background = oldJson != null && oldJson.has("CONFIG_SCREEN_BG")
-                ? oldJson.get("CONFIG_SCREEN_BG").getAsInt()
+        JsonElement legacyBackground = activeJson.get("CONFIG_SCREEN_BG");
+        int background = legacyBackground != null && legacyBackground.isJsonPrimitive()
+                ? legacyBackground.getAsInt()
                 : Integer.parseInt(preferences.getProperty("CONFIG_SCREEN_BG", "0"));
         if (activeJson.entrySet().isEmpty() && events.isEmpty() && values.isEmpty() && types.isEmpty()
                 && limits.isEmpty() && rarity.isEmpty() && slots[0] == null && slots[1] == null && background == 0)

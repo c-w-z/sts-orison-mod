@@ -94,6 +94,30 @@ public class SettingsStoreTest {
     }
 
     @Test
+    public void upgradesPropertiesOnlyAndFillsNewOrisonDefaults() throws IOException {
+        write("Orison.properties", "CAN_ATTACH_ON_STATUS=true\n");
+        write("OrisonUseType.properties", "orison\\:Test=FINITE_TURN\n");
+        write("OrisonRarity.properties", "orison\\:Test=0.6\n");
+        write("Preference.properties", "CONFIG_SCREEN_BG=4\n");
+
+        Path file = path("settings.json");
+        SettingsStore store = new SettingsStore(file, defaults());
+        assertFalse(store.hasError());
+        assertTrue(store.active().CAN_ATTACH_ON_STATUS);
+        assertEquals(UseType.FINITE_TURN, store.active().getOrisonData(ID, false).useType);
+        assertEquals(0.6F, store.active().getOrisonData(ID, true).rarity, 0F);
+        assertEquals(4, store.background());
+        assertTrue(store.savePreset(Preset.CUSTOM_1));
+
+        JsonConfigData expanded = defaults();
+        expanded.orisonDataMap.put("orison:New", new OrisonData(Arrays.asList(7), UseType.INFINITE, 1, 1F));
+        SettingsStore reopened = new SettingsStore(file, expanded);
+        assertTrue(reopened.apply(Preset.CUSTOM_1));
+        assertEquals(Integer.valueOf(7), reopened.active().getOrisonData("orison:New", false).values.get(0));
+        assertEquals(UseType.FINITE_TURN, reopened.active().getOrisonData(ID, false).useType);
+    }
+
+    @Test
     public void doesNotOverwriteMalformedOrNewerSettings() throws IOException {
         for (String text : Arrays.asList("{", "{\"schemaVersion\":99,\"active\":{}}")) {
             write("settings.json", text);

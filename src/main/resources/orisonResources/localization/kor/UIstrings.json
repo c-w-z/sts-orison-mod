@@ -12,6 +12,30 @@
       "이벤트 오리슨 (클릭해서 설정 창 열기)"
     ]
   },
+  "${ModID}:ConfigSlotPanel": {
+    "TEXT_DICT": {
+      "TITLE": "게임 설정 프리셋",
+      "CURRENT": "현재: ",
+      "EDITED": "사용자 설정",
+      "CLASSIC": "클래식",
+      "CLASSIC_DETAIL": "기존 보상 확률과 오리슨 수치입니다.",
+      "BALANCED": "균형",
+      "BALANCED_DETAIL": "오리슨 보상과 강화 확률이 낮아집니다.",
+      "CUSTOM_1": "사용자 1",
+      "CUSTOM_2": "사용자 2",
+      "OCCUPIED": "저장된 설정",
+      "EMPTY": "빈 슬롯",
+      "IN_USE": "사용 중",
+      "APPLY": "적용",
+      "SAVE": "현재 설정 저장",
+      "OVERWRITE": "덮어쓰기",
+      "CONFIRM_REPLACE": "현재 설정을 바꿀까요?",
+      "CONFIRM_OVERWRITE": "이 프리셋을 덮어쓸까요?",
+      "CONFIRM": "확인",
+      "CANCEL": "취소",
+      "SAVE_ERROR": "오리슨 설정을 저장할 수 없습니다. 이전 파일은 그대로 유지됩니다."
+    }
+  },
   "${ModID}:OrisonDisplay": {
     "TEXT": ["강화 보기"]
   },

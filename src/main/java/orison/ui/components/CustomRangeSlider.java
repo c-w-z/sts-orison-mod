@@ -122,7 +122,7 @@ public class CustomRangeSlider implements ConfigUIElement {
             dragStartValue = value;
         }
 
-        if (Settings.isControllerMode && this.bgHb.hovered) {
+        if (!sliderGrabbed && Settings.isControllerMode && this.bgHb.hovered) {
             float previous = value;
             if (CInputActionSet.inspectLeft.isJustPressed()) {
                 this.x -= 5.0F * Settings.scale;

@@ -12,6 +12,30 @@
       "事件刻印（點擊打開設定頁面）"
     ]
   },
+  "${ModID}:ConfigSlotPanel": {
+    "TEXT_DICT": {
+      "TITLE": "玩法預設",
+      "CURRENT": "目前設定：",
+      "EDITED": "已自訂",
+      "CLASSIC": "經典",
+      "CLASSIC_DETAIL": "保留原版掉落率和刻印數值。",
+      "BALANCED": "平衡",
+      "BALANCED_DETAIL": "降低刻印掉落和進階頻率。",
+      "CUSTOM_1": "自訂 1",
+      "CUSTOM_2": "自訂 2",
+      "OCCUPIED": "已有設定",
+      "EMPTY": "空欄位",
+      "IN_USE": "使用中",
+      "APPLY": "套用",
+      "SAVE": "儲存目前設定",
+      "OVERWRITE": "覆寫",
+      "CONFIRM_REPLACE": "要取代目前的設定嗎？",
+      "CONFIRM_OVERWRITE": "要覆寫這個已儲存的預設嗎？",
+      "CONFIRM": "確認",
+      "CANCEL": "取消",
+      "SAVE_ERROR": "無法儲存刻印設定，原始檔案未被覆寫。"
+    }
+  },
   "${ModID}:OrisonDisplay": {
     "TEXT": ["查看高級"]
   },

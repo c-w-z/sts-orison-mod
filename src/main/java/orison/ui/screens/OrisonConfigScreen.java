@@ -18,6 +18,7 @@ import com.megacrit.cardcrawl.screens.mainMenu.MenuCancelButton;
 import com.megacrit.cardcrawl.screens.mainMenu.ScrollBar;
 import com.megacrit.cardcrawl.screens.mainMenu.ScrollBarListener;
 
+import orison.core.configs.JsonConfig;
 import orison.core.configs.Version;
 import orison.core.interfaces.ConfigUIElement;
 import orison.extensions.vanilla.VanillaExtension;
@@ -58,6 +59,7 @@ public class OrisonConfigScreen implements ScrollBarListener {
     /* ===== UI ===== */
     private List<ConfigUIElement> scrollables;
     private final GlobalConfigOptionPanel globalConfig;
+    private final ConfigSlotPanel presets;
     private boolean refreshSettings;
     protected float realHeight;
     protected float nextYPos;
@@ -69,6 +71,8 @@ public class OrisonConfigScreen implements ScrollBarListener {
 
         nextYPos = DRAW_START_Y;
         scrollables = new ArrayList<>();
+        presets = new ConfigSlotPanel(DRAW_START_X, DRAW_END_X, nextYPos, () -> refreshSettings = true);
+        addOption(presets);
         addOption(new TextLabel(DRAW_START_X, nextYPos, TEXT[1]));
         addOption(new OrisonDisplay(ORISON_DISPLAY_CENTER_X, nextYPos, VanillaExtension.commonOrisons, true));
         addOption(new TextLabel(DRAW_START_X, nextYPos, TEXT[2]));
@@ -76,7 +80,6 @@ public class OrisonConfigScreen implements ScrollBarListener {
         addOption(new TextLabel(DRAW_START_X, nextYPos, TEXT[0]));
         globalConfig = new GlobalConfigOptionPanel(DRAW_START_X, DRAW_END_X, nextYPos);
         addOption(globalConfig);
-        addOption(new ConfigSlotPanel(DRAW_START_X, DRAW_END_X, nextYPos));
 
         calculateScrollBounds();
     }
@@ -98,6 +101,7 @@ public class OrisonConfigScreen implements ScrollBarListener {
         InputHelper.justClickedLeft = false;
         InputHelper.justReleasedClickLeft = false;
         scrollY = scrollLowerBound;
+        refreshSettings = true;
         for (ConfigUIElement ui : scrollables)
             ui.open();
     }
@@ -109,15 +113,18 @@ public class OrisonConfigScreen implements ScrollBarListener {
         bgRenderer.close();
     }
 
-    public void refreshSettings() {
-        refreshSettings = true;
-    }
-
     public void update() {
-        bgRenderer.update();
-
-        for (ConfigUIElement ui : scrollables)
-            ui.updateBeforeScroll();
+        int settingsRevision = JsonConfig.revision();
+        if (InputHelper.pressedEscape && presets.cancelConfirmation())
+            InputHelper.pressedEscape = false;
+        if (!presets.isConfirming() && !OrisonPopup.instance.isOpen) {
+            bgRenderer.update();
+            for (ConfigUIElement ui : scrollables) {
+                ui.updateBeforeScroll();
+                if (OrisonPopup.instance.isOpen)
+                    break;
+            }
+        }
 
         boolean isScrollBarScrolling = scrollbar.update();
         if (!OrisonPopup.instance.isOpen && !isScrollBarScrolling)
@@ -133,8 +140,12 @@ public class OrisonConfigScreen implements ScrollBarListener {
             }
             element.setTargetY(top);
             height += element.getHeight();
-            element.update();
+            if (!OrisonPopup.instance.isOpen && (!presets.isConfirming() || element == presets))
+                element.update();
         }
+
+        if (settingsRevision != JsonConfig.revision() && JsonConfig.hasError())
+            refreshSettings = true;
 
         cancelButton.update();
         if (cancelButton.hb.clicked || InputHelper.pressedEscape) {
@@ -154,6 +165,8 @@ public class OrisonConfigScreen implements ScrollBarListener {
             ui.render(sb);
 
         cancelButton.render(sb);
+        if (JsonConfig.hasError())
+            ConfigSlotPanel.renderSaveError(sb);
     }
 
     private void updateScrolling() {
