@@ -11,12 +11,14 @@ import com.megacrit.cardcrawl.core.Settings;
 import com.megacrit.cardcrawl.helpers.FontHelper;
 import com.megacrit.cardcrawl.helpers.Hitbox;
 import com.megacrit.cardcrawl.helpers.ImageMaster;
+import com.megacrit.cardcrawl.helpers.MathHelper;
 import com.megacrit.cardcrawl.helpers.controller.CInputActionSet;
 import com.megacrit.cardcrawl.helpers.input.InputHelper;
 
 import orison.core.configs.JsonConfig;
 import orison.core.configs.JsonConfig.Preset;
 import orison.core.interfaces.ConfigUIElement;
+import orison.ui.components.TextConfig;
 
 public class ConfigSlotPanel implements ConfigUIElement {
     private static final Map<String, String> TEXT = CardCrawlGame.languagePack
@@ -27,8 +29,7 @@ public class ConfigSlotPanel implements ConfigUIElement {
     private static final float BUTTON_WIDTH = 148F * Settings.scale;
     private static final float BUTTON_HEIGHT = 38F * Settings.scale;
     private static final float PADDING = 14F * Settings.scale;
-    private static final Color PANEL = new Color(0.06F, 0.08F, 0.12F, 0.94F);
-    private static final Color DIVIDER = new Color(0.36F, 0.39F, 0.45F, 1F);
+    private static final float ROW_BACKGROUND_HEIGHT = ROW_HEIGHT - 4 * TextConfig.PADDING_Y;
     private static final Color BUTTON = new Color(0.20F, 0.27F, 0.36F, 1F);
     private static final Color HOVER = new Color(0.30F, 0.40F, 0.53F, 1F);
 
@@ -40,6 +41,7 @@ public class ConfigSlotPanel implements ConfigUIElement {
     private final Hitbox confirm = new Hitbox(BUTTON_WIDTH, BUTTON_HEIGHT);
     private final Hitbox cancel = new Hitbox(BUTTON_WIDTH, BUTTON_HEIGHT);
     private float y;
+    private float targetY;
     private Preset pending;
     private boolean overwrite;
 
@@ -52,7 +54,8 @@ public class ConfigSlotPanel implements ConfigUIElement {
             if (i >= Preset.CUSTOM_1.ordinal())
                 save[i] = new Hitbox(BUTTON_WIDTH, BUTTON_HEIGHT);
         }
-        setTargetY(top);
+        y = targetY = top;
+        moveHitboxes();
     }
 
     @Override
@@ -75,7 +78,10 @@ public class ConfigSlotPanel implements ConfigUIElement {
 
     @Override
     public void setTargetY(float top) {
-        y = top;
+        targetY = top;
+    }
+
+    private void moveHitboxes() {
         for (int i = 0; i < PRESETS.length; i++) {
             apply[i].move(right - PADDING - BUTTON_WIDTH / 2, rowCenter(i));
             if (save[i] != null)
@@ -97,6 +103,10 @@ public class ConfigSlotPanel implements ConfigUIElement {
 
     @Override
     public void update() {
+        if (y != targetY) {
+            y = MathHelper.cardLerpSnap(y, targetY);
+            moveHitboxes();
+        }
         if (pending != null) {
             if (clicked(cancel)) {
                 cancelConfirmation();
@@ -159,7 +169,6 @@ public class ConfigSlotPanel implements ConfigUIElement {
 
     @Override
     public void render(SpriteBatch sb) {
-        fill(sb, PANEL, left, y - getHeight(), right - left, getHeight());
         sb.setColor(Color.WHITE);
         FontHelper.renderFontLeft(sb, FontHelper.tipHeaderFont, TEXT.get("TITLE"),
                 left + PADDING, y - HEADER / 2, Settings.GOLD_COLOR);
@@ -170,7 +179,7 @@ public class ConfigSlotPanel implements ConfigUIElement {
 
         for (int i = 0; i < PRESETS.length; i++) {
             float cy = rowCenter(i);
-            fill(sb, DIVIDER, left + PADDING, cy + ROW_HEIGHT / 2, right - left - 2 * PADDING, Settings.scale);
+            TextConfig.renderBackground(sb, left, cy - ROW_BACKGROUND_HEIGHT / 2, right - left, ROW_BACKGROUND_HEIGHT);
             sb.setColor(Color.WHITE);
             Preset preset = PRESETS[i];
             boolean occupied = JsonConfig.hasPreset(preset);
