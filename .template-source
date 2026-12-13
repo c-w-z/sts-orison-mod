@@ -1,0 +1,4 @@
+# Source snapshot for the decision-record workflow.
+[template]
+	url = https://github.com/c-w-z/commit-decision-record.git
+	commit = 74af13caa9c9f8c06cd579a5d52ea01d01cc1f49
