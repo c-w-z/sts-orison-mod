@@ -83,3 +83,12 @@ $RECYCLE.BIN/
 *.autosave.scml
 
 .vscode/
+
+# npm packages of tools/markdown-links
+/tools/markdown-links/node_modules/
+
+# Local editor settings
+.zed/
+
+# Local omp settings
+/.omp/

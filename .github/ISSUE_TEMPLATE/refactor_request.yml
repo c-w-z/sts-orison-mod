@@ -1,43 +1,48 @@
 name: Refactor
-description: Propose a code change that preserves behavior
+description: A code change that does not change behavior, for example to merge duplicate code, move code to the correct module or make code easier to test
 body:
+  - type: markdown
+    attributes:
+      value: |
+        The reader did not see your conversation or notes. A reader must understand the text with only this issue. Do not use names that only you know. Do not write "earlier" or "above".
   - type: textarea
     id: files
     attributes:
       label: Code
-      description: Name the relevant files, types, or functions.
+      description: The names of the files, types or functions.
     validations:
       required: true
   - type: input
     id: version
     attributes:
-      label: Commit or branch
-      description: Identify the code you read.
+      label: Version
+      description: The output of `git rev-parse --short HEAD` in the checkout that you read.
+      placeholder: "For example, afbe95f"
     validations:
       required: true
   - type: textarea
     id: problem
     attributes:
       label: Problem
-      description: Give an example of what makes the current code hard to change or test.
+      description: Why is the current code difficult to change or test, or easy to break? Give a specific example, for example the number of copies, or which code must know the details of which other code.
     validations:
       required: true
   - type: textarea
     id: direction
     attributes:
       label: Direction
-      description: |
-        What should change? Which behaviors must stay the same?
-        See the [design goals](https://github.com/c-w-z/sts-orison-mod/blob/master/docs/design/goals.md).
+      description: How do you want to change the code? Which behaviors must stay the same (for example the [design goals](https://github.com/c-w-z/sts-orison-mod/blob/master/docs/design/goals.md))?
     validations:
       required: true
   - type: textarea
     id: timing
     attributes:
       label: Timing
-      description: Does another change depend on this refactor?
+      description: When must this work happen? For example now, or together with a feature. Give the reason.
+    validations:
+      required: true
   - type: textarea
     id: context
     attributes:
       label: More information
-      description: Add alternatives and any public interfaces or docs the change affects.
+      description: Other solutions that you thought about, and the public interfaces or docs that the change affects.

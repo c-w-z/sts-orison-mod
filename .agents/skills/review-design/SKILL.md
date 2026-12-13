@@ -70,7 +70,7 @@ Put the symptoms with the same premise in one group. Write the cause of each gro
 
 ## 4. Check the design goals and docs
 
-Read `docs/design/goals.md` and the relevant docs in `docs/design/`.
+Read `docs/design/goals.md` and the docs for the area. The table "What to read first" in `AGENTS.md` names them.
 
 - If a design goal or a rejected option already answers the alternative, stop. Report it and do not propose the alternative.
 - If a doc and the code on `master` do not agree, stop and tell the user. Do not choose a side (see Precedence in `docs/doc-rules.md`).
@@ -85,7 +85,7 @@ Find the smallest design that removes the cause.
 - If the alternative adds more than about 100 lines of new logic, or adds more than it removes, it is probably wrong at that point.
 - The alternative must give every goal from step 2. List each goal and show how the alternative gives it. If the alternative loses a goal, it is not an alternative.
 - If the alternative changes a public interface that other projects or users depend on, say so.
-- If it is cheap, prove the alternative with a temporary script. Compare the old and new outputs for the same inputs. Move the script to the Recycle Bin after the check.
+- If it is cheap, prove the alternative with a throwaway script. Compare the output of the old and the new code on the same inputs. Move the script to the Recycle Bin after the check.
 
 Give the evidence level of each claim: read in the code, traced by hand, or run.
 

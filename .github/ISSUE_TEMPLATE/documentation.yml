@@ -1,12 +1,13 @@
 name: Documentation
-description: Report a doc or code comment that is wrong, unclear, missing, or inconsistent
-labels: [documentation]
+description: A doc or comment is wrong, unclear or missing, or does not agree with the code or another doc
+labels: ["documentation"]
 body:
   - type: markdown
     attributes:
       value: |
-        If two sources disagree, report both. The maintainer decides which source to change.
-        See [Precedence](https://github.com/c-w-z/sts-orison-mod/blob/master/docs/doc-rules.md#precedence).
+        The reader did not see your conversation or notes. A reader must understand the text with only this issue. Do not use names that only you know. Do not write "earlier" or "above".
+
+        If a doc and the code do not agree, do not decide which side is correct. The maintainer decides (see [Precedence](https://github.com/c-w-z/sts-orison-mod/blob/master/docs/doc-rules.md#precedence)). Only the maintainer can change a [design goal](https://github.com/c-w-z/sts-orison-mod/blob/master/docs/design/goals.md).
   - type: dropdown
     id: kind
     attributes:
@@ -23,29 +24,34 @@ body:
     id: location
     attributes:
       label: Location
-      description: Give the file and section, or the file and line for a code comment.
-      placeholder: docs/development.md, Build and test
+      description: The file and the section, or the file and the line for a comment. For a conflict, give both sides.
+      placeholder: For example, `docs/development.md` section Folders, and `src/app.ts`
     validations:
       required: true
   - type: input
     id: version
     attributes:
-      label: Commit, branch, or link
-      description: Identify the version you read.
+      label: Version
+      description: The output of `git rev-parse --short HEAD` in the checkout that you read.
+      placeholder: "For example, afbe95f"
+    validations:
+      required: true
   - type: textarea
     id: problem
     attributes:
       label: Problem
-      description: What is wrong or unclear? If the doc is missing, what question could you not answer?
+      description: |
+        What does the text say now, and why is it a problem?
+        For a missing doc, which question could you not answer with the repo?
     validations:
       required: true
   - type: textarea
     id: evidence
     attributes:
       label: Evidence
-      description: Link the code or describe the behavior that shows the problem.
+      description: The code, the data file, the command output or the behavior that shows the problem.
   - type: textarea
     id: proposal
     attributes:
       label: Proposal
-      description: What change do you suggest?
+      description: The text or the change that you suggest.

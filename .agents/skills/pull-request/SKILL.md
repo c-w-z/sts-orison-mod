@@ -14,7 +14,7 @@ The rules are in `CONTRIBUTING.md`: Text for outside readers, Pull requests, Lan
 
 ## Write the text
 
-- For a PR, follow Pull requests and Landing commit message in `CONTRIBUTING.md`. Run the cold-read check on any separate reviewer comment. Post that comment only with approval.
+- For a PR, follow Pull requests and Landing commit message in `CONTRIBUTING.md`. Also write the comment for the reviewer now, and run the cold-read check on it. Ask the user for both actions in one request: to open the PR and to post the comment.
 - For an issue, follow Issues in `CONTRIBUTING.md`.
 - Write a commit hash as plain text. Do not put it in backticks. GitHub links a plain hash to its commit, but it does not link a hash in a code span.
 
@@ -23,7 +23,7 @@ The rules are in `CONTRIBUTING.md`: Text for outside readers, Pull requests, Lan
 Do these steps before you publish a new or changed statement of the reason. This applies to a PR body, and to the Rejected and Costs of an issue that you drafted. You publish a statement when you open a PR, edit a PR body or post an issue.
 
 1. Find the source of each statement, also of a statement with no source mark yet.
-2. For each statement that only the conversation supports, check the words of the decision maker. Show the proposed statement to the user before publishing it.
+2. For each statement that only the conversation supports, quote the words of the decision maker. Show the statements and the quotes in the request to publish the text.
 3. If the conversation has no such words, delete the statement. You can ask an open question, for example "Why this choice?". Do not name an option or a reason that the decision maker did not name.
 
 ## Cold-read check
@@ -37,11 +37,15 @@ Run this check on the title and the body before you submit.
 
 ## Labels
 
-If labels are appropriate, read their descriptions with `gh label list`. Use an existing label that matches the change.
+If you have triage access or more, add labels when you open the issue or the PR (`gh issue create --label`, `gh pr create --label`).
+
+- Run `gh label list` and read the descriptions. The descriptions define the labels.
+- Add one `type/` label. An issue template adds it to a new issue. Make sure that it is correct.
 
 ## After you open
 
-Report the PR or issue number and the branch.
+1. For a PR, post the comment for the reviewer.
+2. Report the PR or issue number and the branch.
 
 ## Before the merge
 
@@ -49,4 +53,4 @@ Follow Merging in `CONTRIBUTING.md`. Ask the user before you merge, and before y
 
 - The final diff of a PR: `gh pr diff <number>`.
 - To update a body, write it. Do the steps in Sources of the reason, and run the cold-read check on it. Then run `gh pr edit <number> --body-file <file>`.
-- Use squash merge. If the repository defaults do not preserve the PR body, use the merge dialog to set the landing commit message.
+- To merge a single PR without prompts, give a merge method that the merge settings allow: `gh pr merge <number> --squash` or `gh pr merge <number> --merge`. Without a merge method, `gh pr merge` fails in a session without prompts and does not merge.

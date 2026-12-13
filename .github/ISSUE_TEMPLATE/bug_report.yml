@@ -1,10 +1,11 @@
 name: Bug report
-description: Report an error, a wrong result, or a crash
-labels: [bug]
+description: An error, a wrong result or a crash
+labels: ["bug"]
 body:
   - type: markdown
     attributes:
-      value: Describe the problem so that someone who did not see it can reproduce it.
+      value: |
+        The reader did not see your conversation or notes. A reader must understand the text with only this issue. Do not use names that only you know. Do not write "earlier" or "above".
   - type: textarea
     id: description
     attributes:
@@ -17,8 +18,8 @@ body:
     attributes:
       label: Steps to reproduce
       placeholder: |
-        1. Open Orison settings.
-        2. Apply a preset.
+        1. ...
+        2. ...
     validations:
       required: true
   - type: textarea
@@ -31,18 +32,23 @@ body:
   - type: input
     id: version
     attributes:
-      label: Orison version
-      description: Give the version shown in ModTheSpire. For a local build, include the commit hash if you know it.
+      label: Version
+      description: The Orison version shown in ModTheSpire. For a local build, give the commit hash if available.
+      placeholder: "For example, 4.0.0"
     validations:
       required: true
   - type: textarea
     id: environment
     attributes:
       label: Environment
-      description: Give your OS and the versions of the game and any mods that affect the problem.
+      description: The OS version and the versions of the game and mods that the problem depends on.
+    validations:
+      required: true
   - type: textarea
     id: log
     attributes:
       label: Log
-      description: Paste the relevant lines only. Remove user names, personal paths, and secrets first.
+      description: |
+        The related part of the log or the error output.
+        Logs can contain your user name and paths. Check the text before you paste it.
       render: text

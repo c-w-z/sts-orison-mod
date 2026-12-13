@@ -1,4 +1,6 @@
-# Source snapshot for the decision-record workflow.
+# The template commit that this repository is based on.
+# Keep this file. It is the base for later changes from the template.
+# Git config format: git config --file .template-source template.commit <commit>
 [template]
 	url = https://github.com/c-w-z/commit-decision-record.git
 	commit = 74af13caa9c9f8c06cd579a5d52ea01d01cc1f49

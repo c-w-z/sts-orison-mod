@@ -11,7 +11,7 @@ The deliverable is a verdict in the conversation. Do not edit code. Ask the user
 
 Do not report these. Do not run the checks of CI again.
 
-- Checks that already ran in CI.
+- The jobs in CI in `docs/development.md`.
 - Problems that were in the code before the change.
 - Style preferences. "I would write it differently" is not a finding. A readability finding must name the part that a reader can misread.
 - A failure that needs a case with no real caller. Find the call site, or drop the finding.
@@ -22,7 +22,7 @@ Do not report these. Do not run the checks of CI again.
 - Branch: run `git log master..HEAD` and `git diff master...HEAD`.
 - Commit: run `git show <sha>`.
 
-If CI failed, report the failed job. Do not do the work of that job. If the PR has no CI checks, say so.
+If CI failed, report the failed job. Do not do the work of that job.
 
 ## 2. State the intent
 
@@ -32,7 +32,7 @@ You judge how well the change does the intent. You do not judge the intent.
 
 ## 3. Read the context
 
-Read each changed file around the change. Read the relevant docs in `docs/design/`.
+Read each changed file around the change. Read the design docs for the area. The table "What to read first" in `AGENTS.md` names them.
 
 ## 4. Find candidate findings
 
@@ -40,7 +40,7 @@ Check the change against this list only.
 
 1. Design goals in `docs/design/goals.md`. Does the change break a goal? Quote the goal.
 2. Docs and code. A change to behavior, a parameter, a setting or a command must change the affected docs and `--help` in the same commit. If a doc and the code do not agree, report it. Do not choose a side (see Precedence in `docs/doc-rules.md`).
-3. Writing style in `docs/doc-rules.md`. Check the PR text against `CONTRIBUTING.md`. Read each linked source and check that it supports the reason.
+3. Writing style in `docs/doc-rules.md`. These sections of `CONTRIBUTING.md`: Text for outside readers, Pull requests, Landing commit message, Before you commit. Check that each statement of the reason in the PR body ends with a source mark that Sources of the reason in `CONTRIBUTING.md` allows. Then open the source of each linked statement, and check it against Sources of the reason.
 4. Correctness. Write the execution path that fails.
 5. Root cause. Does the change fix the cause, or does it only hide the symptom?
 6. Tests. Does a test fail when the behavior breaks?

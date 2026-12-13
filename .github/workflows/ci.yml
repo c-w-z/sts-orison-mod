@@ -1,0 +1,138 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [master]
+
+jobs:
+  # Decides which checks the change needs. Skipped jobs count as passed.
+  changes:
+    runs-on: ubuntu-latest
+    outputs:
+      code: ${{ steps.diff.outputs.code }}
+      docs: ${{ steps.diff.outputs.docs }}
+      tools: ${{ steps.diff.outputs.tools }}
+      review-design: ${{ steps.diff.outputs.review-design }}
+    steps:
+      # For a PR, HEAD is GitHub's test merge commit: HEAD^1 is the base, HEAD^2 is the PR head.
+      # For a push to master from a PR that merged with a merge commit, HEAD is that merge commit, with the same parents.
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - id: diff
+        env:
+          BEFORE: ${{ github.event.before }}
+        run: |
+          # No pipefail: grep -q can exit before printf finishes writing.
+          set -eu
+          set_outputs() {
+            local tools=$3 review_design=$4
+            # Skip an absent skill, but let a missing test fail if the skill remains.
+            if [ ! -d .agents/skills/trace-decision ]; then tools=false; fi
+            if [ ! -d .agents/skills/review-design ]; then review_design=false; fi
+            printf 'code=%s\ndocs=%s\ntools=%s\nreview-design=%s\n' "$1" "$2" "$tools" "$review_design" >> "$GITHUB_OUTPUT"
+          }
+          if [ "$GITHUB_EVENT_NAME" = pull_request ]; then
+            base='HEAD^1'
+          elif git rev-parse -q --verify 'HEAD^2' > /dev/null; then
+            # The PR branch already had all of master, so the merge commit has the same tree as the PR head, and the PR checks covered it.
+            # Otherwise master got other commits after the PR checks, and the combination is new.
+            if git merge-base --is-ancestor 'HEAD^1' 'HEAD^2'; then set_outputs false false false false; else set_outputs true true true true; fi
+            exit 0
+          elif git merge-base --is-ancestor "$BEFORE" HEAD 2> /dev/null; then
+            # A squash merge or a direct push: compare with master before the push. One direct push can hold several commits.
+            base=$BEFORE
+          else
+            # A force push or a new branch has no earlier state to compare with.
+            set_outputs true true true true; exit 0
+          fi
+          # Without quotePath=false, Git quotes paths with non-ASCII characters, and the patterns below do not match them.
+          # Without --no-renames, a moved file gives only its new path, and the job of its old folder does not run.
+          changed=$(git -c core.quotePath=false diff --no-renames --name-only "$base" HEAD)
+          # A deleted or renamed file of any type can break a relative link in a .md file.
+          removed=$(git -c core.quotePath=false diff --name-only --diff-filter=DR "$base" HEAD)
+          code=false; docs=false; tools=false; review_design=false
+          # Files that the build and the tests do not read. A file type that is not listed counts as code.
+          noncode='\.md$|^\.github/ISSUE_TEMPLATE/|^\.github/rulesets/|^\.agents/skills/(trace-decision|review-design)/scripts/|^docs/|^tools/markdown-links/|^tools/pr-description/|^\.githooks/|^\.gitignore$|^LICENSE$|^\.template-source$'
+          if printf '%s' "$changed" | grep -qvE "$noncode"; then code=true; fi
+          if printf '%s' "$changed" | grep -qE '\.md$|^tools/markdown-links/|^\.github/workflows/' || [ -n "$removed" ]; then docs=true; fi
+          if printf '%s' "$changed" | grep -qE '^\.agents/skills/trace-decision/scripts/|^\.github/workflows/'; then tools=true; fi
+          if printf '%s' "$changed" | grep -qE '^\.agents/skills/review-design/scripts/|^\.github/workflows/'; then review_design=true; fi
+          set_outputs "$code" "$docs" "$tools" "$review_design"
+
+  # Maven build and tests run locally because they need the game and Workshop JARs.
+
+  # Fails when a relative link in a tracked .md file points to a missing file, or an anchor matches no heading.
+  # Anchors follow the heading ids that GitHub makes. Links in code blocks and inline code are not checked.
+  # The tool works offline, so CI does not depend on outside sites. It does not check http(s) links.
+  # It checks a link to a file of this repo on GitHub as a relative link.
+  markdown-links:
+    needs: changes
+    if: needs.changes.outputs.docs == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      # npm ci installs the exact versions in package-lock.json and checks their hashes.
+      - run: npm ci --prefix tools/markdown-links
+      # All files go to one remark run, because the plugin needs every file to check headings in links between files.
+      - run: >-
+          git ls-files -z '*.md'
+          | xargs -0 tools/markdown-links/node_modules/.bin/remark
+          --use ./tools/markdown-links/check-links.mjs
+          --frail --quiet --no-stdout
+
+  # Runs the tests of the script that the trace-decision skill uses, on each OS that a contributor can use.
+  trace-decision-tool-os:
+    needs: changes
+    if: needs.changes.outputs.tools == 'true'
+    strategy:
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node --test .agents/skills/trace-decision/scripts/collect.test.mjs
+
+  # The ruleset requires a check with a fixed name. The matrix job above gives one check for each OS.
+  # This job fails when a test fails on one OS. It is skipped when the changes job does not select the skill.
+  trace-decision-tool:
+    needs: [changes, trace-decision-tool-os]
+    if: ${{ !cancelled() && needs.changes.outputs.tools == 'true' }}
+    runs-on: ubuntu-latest
+    steps:
+      - env:
+          RESULT: ${{ needs.trace-decision-tool-os.result }}
+        run: test "$RESULT" = success
+
+  # Runs the tests of the script that the review-design skill uses, on each OS that a contributor can use.
+  review-design-tool-os:
+    needs: changes
+    if: needs.changes.outputs.review-design == 'true'
+    strategy:
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node --test .agents/skills/review-design/scripts/fix-history.test.mjs
+
+  # The ruleset requires a check with a fixed name. The matrix job above gives one check for each OS.
+  # This job fails when a test fails on one OS. It is skipped when the changes job does not select the skill.
+  review-design-tool:
+    needs: [changes, review-design-tool-os]
+    if: ${{ !cancelled() && needs.changes.outputs.review-design == 'true' }}
+    runs-on: ubuntu-latest
+    steps:
+      - env:
+          RESULT: ${{ needs.review-design-tool-os.result }}
+        run: test "$RESULT" = success
