@@ -143,7 +143,7 @@ final class SettingsStore {
     boolean savePreset(Preset preset) {
         JsonConfigData[] slots = state.customSlots.clone();
         slots[preset.slot] = state.active.copy();
-        return save(new Snapshot(state.active, state.activePreset, slots, state.background));
+        return save(new Snapshot(state.active, preset, slots, state.background));
     }
 
     boolean setBackground(int background) {

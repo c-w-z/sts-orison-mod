@@ -43,6 +43,7 @@ public class SettingsStoreTest {
         assertNull(store.activePreset());
         assertTrue(store.hasUnsavedPresetChanges());
         assertTrue(store.savePreset(Preset.CUSTOM_1));
+        assertEquals(Preset.CUSTOM_1, store.activePreset());
         assertFalse(store.hasUnsavedPresetChanges());
         store.edit(s -> s.getOrisonData(ID, true).values.set(0, 19));
         assertTrue(store.hasUnsavedPresetChanges());
@@ -60,6 +61,15 @@ public class SettingsStoreTest {
         assertTrue(reopened.active().eventEnabledMap.getOrDefault(EVENT, true));
         assertTrue(reopened.apply(Preset.CUSTOM_1));
         assertEquals(Integer.valueOf(42), reopened.active().getOrisonData(ID, true).values.get(0));
+
+        assertTrue(reopened.apply(Preset.BALANCED));
+        assertTrue(reopened.savePreset(Preset.CUSTOM_1));
+        assertEquals(Preset.CUSTOM_1, reopened.activePreset());
+        SettingsStore afterOverwrite = new SettingsStore(file, defaults());
+        assertEquals(Preset.CUSTOM_1, afterOverwrite.activePreset());
+        assertEquals(Integer.valueOf(10), afterOverwrite.active().getOrisonData(ID, true).values.get(0));
+        assertTrue(afterOverwrite.apply(Preset.CUSTOM_1));
+        assertEquals(Integer.valueOf(10), afterOverwrite.active().getOrisonData(ID, true).values.get(0));
     }
 
     @Test
@@ -140,6 +150,9 @@ public class SettingsStoreTest {
         assertFalse(store.apply(Preset.CLASSIC));
         assertTrue(store.hasError());
         assertEquals(Preset.BALANCED, store.activePreset());
+        assertFalse(store.savePreset(Preset.CUSTOM_1));
+        assertEquals(Preset.BALANCED, store.activePreset());
+        assertFalse(store.hasPreset(Preset.CUSTOM_1));
         assertArrayEquals(previous, Files.readAllBytes(file));
     }
 
