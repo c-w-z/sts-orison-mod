@@ -1,0 +1,51 @@
+name: Documentation
+description: Report a doc or code comment that is wrong, unclear, missing, or inconsistent
+labels: [documentation]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        If two sources disagree, report both. The maintainer decides which source to change.
+        See [Precedence](https://github.com/c-w-z/sts-orison-mod/blob/master/docs/doc-rules.md#precedence).
+  - type: dropdown
+    id: kind
+    attributes:
+      label: Kind
+      options:
+        - Wrong or out of date
+        - Unclear
+        - Missing
+        - Does not agree with the code
+        - Does not agree with another doc
+    validations:
+      required: true
+  - type: textarea
+    id: location
+    attributes:
+      label: Location
+      description: Give the file and section, or the file and line for a code comment.
+      placeholder: docs/development.md, Build and test
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Commit, branch, or link
+      description: Identify the version you read.
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem
+      description: What is wrong or unclear? If the doc is missing, what question could you not answer?
+    validations:
+      required: true
+  - type: textarea
+    id: evidence
+    attributes:
+      label: Evidence
+      description: Link the code or describe the behavior that shows the problem.
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposal
+      description: What change do you suggest?

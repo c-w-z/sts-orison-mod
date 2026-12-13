@@ -1,0 +1,43 @@
+name: Refactor
+description: Propose a code change that preserves behavior
+body:
+  - type: textarea
+    id: files
+    attributes:
+      label: Code
+      description: Name the relevant files, types, or functions.
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Commit or branch
+      description: Identify the code you read.
+    validations:
+      required: true
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem
+      description: Give an example of what makes the current code hard to change or test.
+    validations:
+      required: true
+  - type: textarea
+    id: direction
+    attributes:
+      label: Direction
+      description: |
+        What should change? Which behaviors must stay the same?
+        See the [design goals](https://github.com/c-w-z/sts-orison-mod/blob/master/docs/design/goals.md).
+    validations:
+      required: true
+  - type: textarea
+    id: timing
+    attributes:
+      label: Timing
+      description: Does another change depend on this refactor?
+  - type: textarea
+    id: context
+    attributes:
+      label: More information
+      description: Add alternatives and any public interfaces or docs the change affects.

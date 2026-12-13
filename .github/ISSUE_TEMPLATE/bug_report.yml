@@ -1,0 +1,48 @@
+name: Bug report
+description: Report an error, a wrong result, or a crash
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: Describe the problem so that someone who did not see it can reproduce it.
+  - type: textarea
+    id: description
+    attributes:
+      label: Problem
+      description: What happened?
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Open Orison settings.
+        2. Apply a preset.
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected and actual result
+      description: What did you expect to see? What did you see?
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Orison version
+      description: Give the version shown in ModTheSpire. For a local build, include the commit hash if you know it.
+    validations:
+      required: true
+  - type: textarea
+    id: environment
+    attributes:
+      label: Environment
+      description: Give your OS and the versions of the game and any mods that affect the problem.
+  - type: textarea
+    id: log
+    attributes:
+      label: Log
+      description: Paste the relevant lines only. Remove user names, personal paths, and secrets first.
+      render: text

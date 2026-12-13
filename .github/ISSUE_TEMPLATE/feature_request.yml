@@ -1,0 +1,28 @@
+name: Feature request
+description: Propose a new feature or an improvement
+labels: [enhancement]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem to solve
+      description: What is difficult now, or what is missing?
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposal
+      description: What should the feature do for the player?
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Orison version
+      description: If the proposal depends on current behavior, give your Orison version or commit hash.
+  - type: textarea
+    id: context
+    attributes:
+      label: More information
+      description: Add reference images, examples, or other solutions you considered.
