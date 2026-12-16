@@ -91,7 +91,10 @@ Only the maintainer can decide to change a design goal. If a doc and the code do
   - A command can give a wrong or incomplete result and not say so. Do not handle such a case in the skill text. Handle it in a script with tests. If only one skill runs the script, put it and its tests in that skill's `scripts/` folder. Otherwise, put them in `tools/`. Examples of such text are an error branch, a check after the command, and a second run with other options.
 - **Languages**:
   - Write `AGENTS.md`, the skills, `CONTRIBUTING.md` and this file in English. A template update merges the template changes into them. A translated file can conflict when an update changes the same lines.
-  - Write code, comments, docs, commits, PRs and issues in English. <!-- TEMPLATE: To choose another language, see Languages in docs/template.md. -->
+  - Write the design docs in `docs/design/` in Traditional Chinese. In `goals.md` and `GLOSSARY.md`, keep the text of the template in English, and write the content of this project in Traditional Chinese.
+  - Write `README.md` in Traditional Chinese and English.
+  - Write code, comments, the other docs, commits, PRs and issues in English.
+  - In Traditional Chinese text, keep the terms of the template sections of `GLOSSARY.md` in English.
   - Keep a name in English when a tool or an English file finds it by its text. An example is a heading that a skill names. The `markdown-links` check finds a broken link, but not a broken name in text.
   - AI assistants write explanations and reports in the conversation in the language that the user uses.
 - **Format**: Use GitHub Markdown, so that every editor can read and write it.

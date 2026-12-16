@@ -2,9 +2,7 @@
 
 ## Supported versions
 
-<!-- TEMPLATE: Say which versions get security fixes. Example for a project without releases: -->
-
-This project has no releases. Only the latest commit on `main` gets security fixes.
+Only the latest release gets security fixes. Releases are on [GitHub Releases](https://github.com/C-W-Z/sts-orison-mod/releases) and on [Steam Workshop](https://steamcommunity.com/sharedfiles/filedetails/?id=3550528092).
 
 ## Reporting a vulnerability
 
@@ -22,11 +20,10 @@ Please do not make the problem public before a fix is on `main`. After the fix, 
 
 ## Scope
 
-<!-- TEMPLATE: List the parts of the project that handle untrusted input, run with privileges or change the user's system. -->
-
 In scope:
 
-- The code in this repository.
+- The code in this repository. It runs inside Slay the Spire through ModTheSpire.
+- The config files that the mod saves and loads.
 
 Out of scope:
 

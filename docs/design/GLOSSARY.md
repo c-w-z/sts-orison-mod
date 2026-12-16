@@ -2,8 +2,6 @@
 
 Definitions of shared terms and their names in code. See Names in [Writing style](../doc-rules.md#writing-style) for where to define a term.
 
-<!-- TEMPLATE: Keep the sections of the template. Add a section for the terms of the project after them. -->
-
 ## Goals
 
 | Term | Code name | Meaning |
@@ -40,3 +38,9 @@ Definitions of shared terms and their names in code. See Names in [Writing style
 |---|---|---|
 | Act on | — | A group of findings that the author must fix before the change merges. |
 | Consider | — | A group of findings whose fix the user decides on. |
+
+## 刻印模組
+
+| Term | Code name | Meaning |
+|---|---|---|
+| 刻印（Orison） | `AbstractOrison` | 一種獎勵。附加於卡牌上，使卡牌獲得額外效果。 |

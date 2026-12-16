@@ -4,16 +4,25 @@ Install, settings and general use are in the [README](../README.md). The rules f
 
 ## First setup
 
-<!-- TEMPLATE: List the tools and versions to install, and the environment variables to set. -->
+The tools of the project:
+
+- JDK 8 or later. The build compiles for Java 8.
+- [Maven](https://maven.apache.org/).
+- Slay the Spire on Steam, and the Steam Workshop items [ModTheSpire](https://steamcommunity.com/workshop/filedetails/?id=1605060445), [BaseMod](https://steamcommunity.com/workshop/filedetails/?id=1605833019) and [StSLib](https://steamcommunity.com/workshop/filedetails/?id=1609158507). The build reads their jar files from the Steam library folder.
+
+The commands below use the shell variable `steam_path`. Set it to the `steamapps` folder of the Steam library that holds Slay the Spire, for example:
+
+```sh
+steam_path='C:/Program Files (x86)/Steam/steamapps'
+```
 
 1. Install Git, [Node.js](https://nodejs.org/) and the tools of the project. AI assistants need Node.js to run the scripts of the `trace-decision` and `review-design` skills. The script of `trace-decision` also reads GitHub with [GitHub CLI](https://cli.github.com/) (`gh`), logged in. Without `gh`, it reads only Git.
 2. Clone the repo, then build and test:
 
    ```sh
-   git clone https://github.com/{{OWNER}}/{{REPO}}.git
-   cd {{REPO}}
-   {{BUILD_COMMAND}}
-   {{TEST_COMMAND}}
+   git clone --recurse-submodules https://github.com/C-W-Z/sts-orison-mod.git
+   cd sts-orison-mod
+   mvn package -DSteam.path="$steam_path"
    ```
 
 3. If [Branch protection](#branch-protection) gives a setup for each clone, do it.
@@ -21,18 +30,22 @@ Install, settings and general use are in the [README](../README.md). The rules f
 ## Build and test
 
 ```sh
-{{BUILD_COMMAND}}
-{{TEST_COMMAND}}
+mvn package -DSteam.path="$steam_path"
 ```
 
-<!-- TEMPLATE: Say when a contributor must run each command, and what to do after a pull, a rename or a new file. -->
+The project has no automated tests. Run the build after each change to `src/` or `pom.xml`. The build also copies `target/orison.jar` into `$steam_path/common/SlayTheSpire/mods/`. Start the game with ModTheSpire to check the change.
+
+CI does not build the mod, because the build needs the jar files of the game and of the Steam Workshop items.
+
+After a pull that changes the commit of the `images` submodule, run `git submodule update`.
 
 ## Folders
 
-<!-- TEMPLATE: Give the folder map. Say which project or package each folder belongs to. -->
-
 | Folder | Content |
 |---|---|
+| `src/main/java/orison/` | The Java code of the mod |
+| `src/main/resources/orisonResources/` | The localization, the default configs and the images of the mod |
+| `src/main/resources/orisonResources/images/` | A Git submodule of [C-W-Z/sts-orison-mod-resources](https://github.com/C-W-Z/sts-orison-mod-resources) |
 | `docs/design/` | Design docs |
 | `tools/markdown-links/` | Markdown link check (see [CI](#ci)) |
 | `.agents/skills/trace-decision/scripts/` | The script that the `trace-decision` skill runs to collect the commits of code lines (see [CI](#ci)) |
@@ -48,7 +61,6 @@ GitHub Actions (`.github/workflows/ci.yml`) runs the checks on PRs and on pushes
 
 When a job fails, reproduce and fix it on your computer:
 
-- `build-and-test`: Run the commands in [Build and test](#build-and-test).
 - `markdown-links`: A relative link points to a missing file, or an anchor matches no heading. Run the link check below, and fix the links that it shows.
 - `trace-decision-tool`: A test of `.agents/skills/trace-decision/scripts/` fails on one OS. The failed `trace-decision-tool-os` job names the OS. Run the tests below, and fix the script or the test.
 - `review-design-tool`: A test of `.agents/skills/review-design/scripts/` fails on one OS. The failed `review-design-tool-os` job names the OS. Run the tests below, and fix the script or the test.
@@ -122,9 +134,7 @@ Optional: enable **Automatically delete head branches** in **Settings** → **Ge
 
 ## Branch protection
 
-`main` accepts changes only through a PR (see [Pull requests in CONTRIBUTING.md](../CONTRIBUTING.md#pull-requests)). The repo enforces this with one of the two methods below.
-
-<!-- TEMPLATE: Keep one method and delete the other. Use the ruleset if the repo is public, or if the owner has a paid GitHub plan. GitHub Free does not enforce rulesets in private repos. To delete the Git hook method, also delete `.githooks/`. To delete the ruleset method, also delete `.github/rulesets/`. -->
+`main` accepts changes only through a PR (see [Pull requests in CONTRIBUTING.md](../CONTRIBUTING.md#pull-requests)). The repo enforces this with the ruleset below.
 
 ### Ruleset
 
@@ -142,20 +152,3 @@ When you add or rename a CI job, change `required_status_checks` in the file. Af
 id=$(gh api 'repos/{owner}/{repo}/rulesets' --jq '.[] | select(.name == "main") | .id')
 gh api -X PUT "repos/{owner}/{repo}/rulesets/$id" --input .github/rulesets/main.json
 ```
-
-### Git hook
-
-`.githooks/pre-push` blocks a direct push to `main`. The hook runs only on the computer of the contributor, and GitHub does not enforce it. Enable the hook once in each clone:
-
-```sh
-git config core.hooksPath .githooks
-```
-
-If the maintainer must push directly to `main`, set these options in their clone. The hook still blocks a push that deletes or rewrites `main`. It also blocks a push that adds to the first-parent line of `main` a commit whose message has no line that starts with `## `. This check needs Git 2.38 or later. The options go only into the local `.git/config`:
-
-```sh
-git config --bool workflow.allowMainPush true
-git config commit.cleanup scissors
-```
-
-When `git commit` opens an editor, its default cleanup removes every line that starts with `#`, and so the `##` sections of [Message format](../CONTRIBUTING.md#message-format). With `scissors`, it removes only the text below the scissors line that Git adds.

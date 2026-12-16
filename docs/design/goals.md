@@ -1,4 +1,4 @@
-# {{PROJECT_NAME}} design goals
+# Orison Mod design goals
 
 No change can break these goals. Only the maintainer can change a design goal. An edge goes from a goal to a goal that it serves.
 
