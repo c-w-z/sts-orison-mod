@@ -20,7 +20,7 @@ steam_path='C:/Program Files (x86)/Steam/steamapps'
 2. Clone the repo, then build and test:
 
    ```sh
-   git clone --recurse-submodules https://github.com/C-W-Z/sts-orison-mod.git
+   git clone --recurse-submodules https://github.com/c-w-z/sts-orison-mod.git
    cd sts-orison-mod
    mvn -q package "-DSteam.path=$steam_path"
    ```
@@ -49,7 +49,7 @@ After a pull that changes the commit of the `images` submodule, run `git submodu
 |---|---|
 | `src/main/java/orison/` | The Java code of the mod |
 | `src/main/resources/orisonResources/` | The localization, the default configs and the images of the mod |
-| `src/main/resources/orisonResources/images/` | A Git submodule of [C-W-Z/sts-orison-mod-resources](https://github.com/C-W-Z/sts-orison-mod-resources) |
+| `src/main/resources/orisonResources/images/` | A Git submodule of [c-w-z/sts-orison-mod-resources](https://github.com/c-w-z/sts-orison-mod-resources) |
 | `docs/design/` | Design docs |
 | `tools/markdown-links/` | Markdown link check (see [CI](#ci)) |
 | `.agents/skills/trace-decision/scripts/` | The script that the `trace-decision` skill runs to collect the commits of code lines (see [CI](#ci)) |

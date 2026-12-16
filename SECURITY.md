@@ -2,7 +2,7 @@
 
 ## Supported versions
 
-Only the latest release gets security fixes. Releases are on [GitHub Releases](https://github.com/C-W-Z/sts-orison-mod/releases) and on [Steam Workshop](https://steamcommunity.com/sharedfiles/filedetails/?id=3550528092).
+Only the latest release gets security fixes. Releases are on [GitHub Releases](https://github.com/c-w-z/sts-orison-mod/releases) and on [Steam Workshop](https://steamcommunity.com/sharedfiles/filedetails/?id=3550528092).
 
 ## Reporting a vulnerability
 

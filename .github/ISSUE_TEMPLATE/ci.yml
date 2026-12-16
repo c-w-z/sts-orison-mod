@@ -44,7 +44,7 @@ body:
       description: |
         Links to the failed or slow runs, and the commit or PR of each run.
         For a flaky job, how many runs failed out of how many?
-      placeholder: For example, https://github.com/C-W-Z/sts-orison-mod/actions/runs/... on PR #12. 2 of 5 runs failed
+      placeholder: For example, https://github.com/c-w-z/sts-orison-mod/actions/runs/... on PR #12. 2 of 5 runs failed
   - type: textarea
     id: log
     attributes:
