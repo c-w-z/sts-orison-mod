@@ -62,16 +62,19 @@ The run script runs the game from a test folder outside the Steam library. Each 
    node tools/gametest/run.mjs --steam "$steam_path" --work "$test_path" --report target/gametest.json
    ```
 
-The script prints one line for each scenario and writes the JSON report. Exit code 0 means that all scenarios gave the expected result. The game log is `$test_path/game.log`. The other parameters are in the `--help` text of the script.
+The script prints one line for each scenario and writes the JSON report. Exit code 0 means that no scenario failed or had an error. The game log is `$test_path/game.log`. The other parameters and the outcomes are in the `--help` text of the script.
 
-To test another build, for example a release tag, build it in a worktree. Set `tag` to the tag and `build_path` to an empty folder. `-Dmaven.antrun.skip=true` keeps the build from copying the jar into the game:
+To compare with another build, for example a release tag, build it in a worktree and run the tests with its jar. Set `tag` to the tag and `build_path` to an empty folder. `-Dmaven.antrun.skip=true` keeps the build from copying the jar into the game:
 
 ```sh
 git worktree add --detach "$build_path" "$tag"
 git -C "$build_path" submodule update --init
 mvn -q -f "$build_path/pom.xml" package "-DSteam.path=$steam_path" -Dmaven.antrun.skip=true
 node tools/gametest/run.mjs --steam "$steam_path" --work "$test_path" --orison "$build_path/target/orison.jar" --report target/gametest-tag.json
+node tools/gametest/compare.mjs target/gametest-tag.json target/gametest.json
 ```
+
+The comparison prints each scenario with a different actual result. Decide for each difference if it is a fix or a regression.
 
 ## Folders
 
@@ -82,7 +85,7 @@ node tools/gametest/run.mjs --steam "$steam_path" --work "$test_path" --orison "
 | `src/main/resources/orisonResources/images/` | A Git submodule of [c-w-z/sts-orison-mod-resources](https://github.com/c-w-z/sts-orison-mod-resources) |
 | `docs/design/` | Design docs |
 | `gametest/` | The test mod that plays the [gameplay tests](#gameplay-tests) |
-| `tools/gametest/` | The script that runs the gameplay tests |
+| `tools/gametest/` | The scripts that run the gameplay tests and compare two reports |
 | `tools/markdown-links/` | Markdown link check (see [CI](#ci)) |
 | `.agents/skills/trace-decision/scripts/` | The script that the `trace-decision` skill runs to collect the commits of code lines (see [CI](#ci)) |
 | `.agents/skills/review-design/scripts/` | The script that the `review-design` skill runs to list the landing commits that changed a path (see [CI](#ci)) |

@@ -21,6 +21,8 @@ import com.evacipated.cardcrawl.modthespire.ModInfo;
 import com.evacipated.cardcrawl.modthespire.lib.SpireInitializer;
 import com.google.gson.GsonBuilder;
 import com.megacrit.cardcrawl.actions.GameActionManager;
+import com.megacrit.cardcrawl.cards.AbstractCard;
+import com.megacrit.cardcrawl.characters.AbstractPlayer;
 import com.megacrit.cardcrawl.characters.AbstractPlayer.PlayerClass;
 import com.megacrit.cardcrawl.core.CardCrawlGame;
 import com.megacrit.cardcrawl.core.CardCrawlGame.GameMode;
@@ -38,8 +40,8 @@ import basemod.interfaces.PostInitializeSubscriber;
 import basemod.interfaces.PostUpdateSubscriber;
 
 /**
- * Starts a run, enters a combat, plays each scenario of {@link Scenarios} and writes a JSON report. Then it
- * closes the game. tools/gametest/run.mjs starts the game with this mod.
+ * Starts a run, plays each scenario of {@link Scenarios} in its own combat and writes a JSON report. Then it closes
+ * the game. tools/gametest/run.mjs starts the game with this mod.
  */
 @SpireInitializer
 public class GameTest implements PostInitializeSubscriber, PostUpdateSubscriber {
@@ -57,10 +59,10 @@ public class GameTest implements PostInitializeSubscriber, PostUpdateSubscriber 
 
     // The game can show a state for one frame between two actions. A state counts only when it stays.
     private static final int STABLE_FRAMES = 30;
-    private static final long TIME_LIMIT_NANOS = TimeUnit.MINUTES.toNanos(3);
+    private static final long TIME_LIMIT_NANOS = TimeUnit.MINUTES.toNanos(15);
 
     private enum Step {
-        START_RUN, ENTER_COMBAT, START_SCENARIO, FINISH_SCENARIO, DONE
+        START_RUN, WAIT_DUNGEON, NEXT_SCENARIO, RUN_STEP, DONE
     }
 
     private final Path reportPath;
@@ -70,6 +72,9 @@ public class GameTest implements PostInitializeSubscriber, PostUpdateSubscriber 
     private Step step = Step.START_RUN;
     private int stableFrames = 0;
     private int scenarioIndex = 0;
+    private int stepIndex = 0;
+    // The room before the combat of the current scenario. The steps wait until the game leaves it.
+    private AbstractRoom previousRoom;
 
     private GameTest(Path reportPath) {
         this.reportPath = reportPath;
@@ -88,6 +93,8 @@ public class GameTest implements PostInitializeSubscriber, PostUpdateSubscriber 
     public void receivePostInitialize() {
         // The tips of a new profile open screens that stop the combat until the player closes them.
         TipTracker.disableAllFtues();
+        // Fast mode shortens animations and fades. It does not change the results of actions.
+        Settings.FAST_MODE = true;
     }
 
     @Override
@@ -112,38 +119,63 @@ public class GameTest implements PostInitializeSubscriber, PostUpdateSubscriber 
             case START_RUN:
                 if (stable(CardCrawlGame.mode == GameMode.CHAR_SELECT && CardCrawlGame.mainMenuScreen != null)) {
                     startRun();
-                    goTo(Step.ENTER_COMBAT);
+                    goTo(Step.WAIT_DUNGEON);
                 }
                 break;
-            case ENTER_COMBAT:
-                if (stable(inDungeon() && !(AbstractDungeon.getCurrRoom() instanceof MonsterRoom))) {
-                    enterCombat();
-                    goTo(Step.START_SCENARIO);
-                }
+            case WAIT_DUNGEON:
+                if (stable(inDungeon()))
+                    goTo(Step.NEXT_SCENARIO);
                 break;
-            case START_SCENARIO:
-                if (stable(playerCanAct())) {
+            case NEXT_SCENARIO:
+                if (scenarioIndex == scenarios.size()) {
+                    finish("done", null);
+                } else if (!scenarios.get(scenarioIndex).available()) {
                     Scenario scenario = scenarios.get(scenarioIndex);
-                    logger.info("Scenario " + scenario.orison + (scenario.adv ? " (advanced)" : "") + ": " + scenario.setup);
-                    scenario.start();
-                    goTo(Step.FINISH_SCENARIO);
+                    record(scenario.result(Scenario.Outcome.ABSENT, "The build has no class for the Orison"));
+                } else if (stable(inDungeon())) {
+                    Scenario scenario = scenarios.get(scenarioIndex);
+                    logger.info("Scenario " + scenario.orison + (scenario.adv ? " (advanced)" : "") + ": "
+                            + scenario.setup);
+                    try {
+                        enterCombat(scenario.deck());
+                        stepIndex = 0;
+                        goTo(Step.RUN_STEP);
+                    } catch (RuntimeException | LinkageError e) {
+                        recordError(scenario, e);
+                    }
                 }
                 break;
-            case FINISH_SCENARIO:
-                if (stable(playerCanAct())) {
-                    Map<String, Object> result = scenarios.get(scenarioIndex).result();
-                    logger.info("Result: " + result);
-                    results.add(result);
-                    scenarioIndex++;
-                    if (scenarioIndex < scenarios.size())
-                        goTo(Step.START_SCENARIO);
-                    else
-                        finish("done", null);
+            case RUN_STEP:
+                if (stable(AbstractDungeon.getCurrRoom() != previousRoom && playerCanAct())) {
+                    Scenario scenario = scenarios.get(scenarioIndex);
+                    try {
+                        if (stepIndex < scenario.stepCount()) {
+                            scenario.runStep(stepIndex);
+                            stepIndex++;
+                        } else {
+                            record(scenario.result());
+                            goTo(Step.NEXT_SCENARIO);
+                        }
+                    } catch (RuntimeException | LinkageError e) {
+                        recordError(scenario, e);
+                        goTo(Step.NEXT_SCENARIO);
+                    }
                 }
                 break;
             default:
                 break;
         }
+    }
+
+    private void record(Map<String, Object> result) {
+        logger.info("Result: " + result);
+        results.add(result);
+        scenarioIndex++;
+    }
+
+    private void recordError(Scenario scenario, Throwable t) {
+        logger.error("Scenario " + scenario.orison + " failed", t);
+        record(scenario.result(Scenario.Outcome.ERROR, t.toString()));
     }
 
     private void goTo(Step next) {
@@ -189,9 +221,22 @@ public class GameTest implements PostInitializeSubscriber, PostUpdateSubscriber 
                 && AbstractDungeon.getCurrRoom() != null;
     }
 
-    /** Does what the fight command of the BaseMod console does. */
-    private static void enterCombat() {
-        AbstractDungeon.monsterList.add(0, ENCOUNTER);
+    /**
+     * Gives the player the deck and full HP, then does what the fight command of the BaseMod console does. The
+     * game resets the hand, the piles and the powers when the player enters the combat.
+     */
+    private void enterCombat(List<AbstractCard> deck) {
+        AbstractPlayer player = AbstractDungeon.player;
+        player.masterDeck.clear();
+        for (AbstractCard card : deck)
+            player.masterDeck.addToTop(card);
+        player.currentHealth = player.maxHealth;
+        // The game seeds the random numbers of a room with the floor number. The same floor gives each scenario
+        // the same enemy HP and the same shuffle, whatever scenarios come before it.
+        AbstractDungeon.floorNum = 0;
+        previousRoom = AbstractDungeon.getCurrRoom();
+        // When the player leaves a combat, the game removes the first encounter of the list.
+        AbstractDungeon.monsterList.add(previousRoom instanceof MonsterRoom ? 1 : 0, ENCOUNTER);
         MapRoomNode current = AbstractDungeon.currMapNode;
         MapRoomNode node = new MapRoomNode(current.x, current.y);
         node.room = new MonsterRoom();

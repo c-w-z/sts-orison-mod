@@ -19,14 +19,17 @@ Options:
   --report <file>      The JSON report that the test mod writes. Required.
   --orison <jar>       The Orison mod to test. Default: target/orison.jar.
   --harness <jar>      The test mod. Default: gametest/target/orison-gametest.jar.
-  --timeout <seconds>  Stop the game after this time. Default: 300.
+  --timeout <seconds>  Stop the game after this time. Default: 1200.
 
 Example, with steam_path set to the steamapps folder:
   node tools/gametest/run.mjs --steam "$steam_path" --work ../orison-gametest --report target/gametest.json
 
+Each scenario has one outcome: pass, fail, error (the scenario threw an exception) or absent (the
+Orison mod has no class for the Orison, for example an Orison that a later version added).
+
 Exit codes:
-  0  All scenarios gave the expected result.
-  1  A scenario gave another result, or the run did not finish.
+  0  No scenario failed or had an error.
+  1  A scenario failed or had an error, or the run did not finish.
   2  Wrong input.
 `;
 
@@ -46,7 +49,7 @@ function parseArgs(argv) {
     process.stdout.write(HELP);
     process.exit(0);
   }
-  const options = { orison: 'target/orison.jar', harness: 'gametest/target/orison-gametest.jar', timeout: '300' };
+  const options = { orison: 'target/orison.jar', harness: 'gametest/target/orison-gametest.jar', timeout: '1200' };
   const names = new Set(['steam', 'work', 'report', 'orison', 'harness', 'timeout']);
   for (let i = 0; i < argv.length; i += 2) {
     const name = argv[i].replace(/^--/, '');
@@ -159,11 +162,14 @@ const expected = path.resolve(work, 'mods', 'orison.jar');
 if (!samePath(loaded, expected)) fail(`The game loaded another Orison mod: ${result.orisonJar}. Expected ${expected}.`, 1);
 
 console.log(`Orison ${result.orisonVersion}, ${result.character}, seed ${result.seed}, ${result.encounter}`);
+const counts = { pass: 0, fail: 0, error: 0, absent: 0 };
 for (const r of result.results) {
-  const mark = r.pass ? 'PASS' : 'FAIL';
-  console.log(`${mark}  ${r.orison} (${r.variant}): ${r.setup}. Expected ${r.expected}, actual ${r.actual}.`);
+  counts[r.outcome]++;
+  const line = `${r.outcome.toUpperCase().padEnd(6)}  ${r.orison} (${r.variant}): ${r.setup}.`;
+  console.log(r.outcome === 'absent' ? line : `${line} Expected ${r.expected}, actual ${r.actual}.`);
 }
 if (result.status !== 'done') fail(`The run did not finish: ${result.status}. ${result.error ?? ''}`, 1);
-const failed = result.results.filter((r) => !r.pass).length;
-console.log(`${result.results.length - failed} passed, ${failed} failed. Report: ${report}`);
-process.exit(failed === 0 ? 0 : 1);
+console.log(
+  `${counts.pass} passed, ${counts.fail} failed, ${counts.error} errors, ${counts.absent} absent. Report: ${report}`,
+);
+process.exit(counts.fail + counts.error === 0 ? 0 : 1);
