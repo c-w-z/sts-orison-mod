@@ -24,8 +24,10 @@ import com.megacrit.cardcrawl.localization.LocalizedStrings;
 
 import basemod.ReflectionHacks;
 import orison.core.abstracts.AbstractOrison;
+import orison.core.configs.JsonConfig;
 import orison.ui.components.OrisonUIElement;
 import orison.ui.components.panels.ConfigOptionPanel;
+import orison.ui.components.panels.ConfigSlotPanel;
 import orison.ui.components.panels.OrisonConfigOptionPanel;
 
 public class OrisonPopup {
@@ -111,12 +113,14 @@ public class OrisonPopup {
         this.upgradeHb.move(CENTER_X, 70.0F * Settings.scale);
         this.isOpen = true;
 
-        this.configsNorm = new OrisonConfigOptionPanel(Settings.WIDTH / 4F, Settings.WIDTH * 3 / 4F,
-                ORISON_CENTER_Y - OrisonUIElement.SIZE / 2F - 200F * Settings.scale, orisonNorm);
-        this.configsAdv = new OrisonConfigOptionPanel(Settings.WIDTH / 4F, Settings.WIDTH * 3 / 4F,
-                ORISON_CENTER_Y - OrisonUIElement.SIZE / 2F - 200F * Settings.scale, orisonAdv);
+        refreshControls();
+    }
 
-        this.setAdv();
+    private void refreshControls() {
+        float top = ORISON_CENTER_Y - OrisonUIElement.SIZE / 2F - 200F * Settings.scale;
+        configsNorm = new OrisonConfigOptionPanel(Settings.WIDTH / 4F, Settings.WIDTH * 3 / 4F, top, orisonNorm);
+        configsAdv = new OrisonConfigOptionPanel(Settings.WIDTH / 4F, Settings.WIDTH * 3 / 4F, top, orisonAdv);
+        setAdv();
     }
 
     public void close() {
@@ -141,7 +145,10 @@ public class OrisonPopup {
         updateArrows();
         updateInput();
         updateFade();
+        int revision = JsonConfig.revision();
         configs.update();
+        if (revision != JsonConfig.revision() && JsonConfig.hasError())
+            refreshControls();
         if (allowUpgradePreview())
             updateUpgradePreview();
     }
@@ -260,6 +267,8 @@ public class OrisonPopup {
         }
 
         TipHelper.renderGenericTip(Settings.WIDTH * 3 / 4F + 64 * Settings.scale, ORISON_CENTER_Y, TEXT[1], TEXT[2]);
+        if (JsonConfig.hasError())
+            ConfigSlotPanel.renderSettingsError(sb);
     }
 
     protected void renderOrison(SpriteBatch sb) {

@@ -165,8 +165,8 @@ public class OrisonConfigScreen implements ScrollBarListener {
             ui.render(sb);
 
         cancelButton.render(sb);
-        if (JsonConfig.hasError())
-            ConfigSlotPanel.renderSaveError(sb);
+        if (!OrisonPopup.instance.isOpen && JsonConfig.hasError())
+            ConfigSlotPanel.renderSettingsError(sb);
     }
 
     private void updateScrolling() {

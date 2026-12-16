@@ -19,35 +19,32 @@ import orison.core.configs.JsonConfigData.OrisonData;
 import orison.core.configs.SettingsStore.Snapshot;
 import orison.utils.GeneralUtils;
 
-final class OrisonConfig {
-    private OrisonConfig() {}
+final class LegacySettings {
+    private final Path directory;
+    private Path source;
 
-    static Snapshot readLegacy(Path file, JsonConfigData classic) throws IOException {
-        JsonObject oldJson = readJson(file, "config");
-        JsonObject activeJson = oldJson == null ? new JsonObject() : oldJson;
-        Properties attachment = readProperties(file, "Orison");
-        Properties reward = readProperties(file, "Reward");
-        Properties events = readProperties(file, "EventEnable");
-        Properties values = readProperties(file, "OrisonValues");
-        Properties types = readProperties(file, "OrisonUseType");
-        Properties limits = readProperties(file, "OrisonUseLimit");
-        Properties rarity = readProperties(file, "OrisonRarity");
-        Properties preferences = readProperties(file, "Preference");
+    LegacySettings(Path directory) {
+        this.directory = directory;
+    }
+
+    Path source() {
+        return source;
+    }
+
+    // Prefer the file that the legacy controls wrote: JSON for use type, limit, rarity and background, properties for other settings.
+    Snapshot read(JsonConfigData classic) throws IOException {
+        JsonObject activeJson = readJson("config");
+        if (activeJson == null)
+            activeJson = new JsonObject();
+        JsonElement legacyBackground = activeJson.get("CONFIG_SCREEN_BG");
+        int background = legacyBackground != null && legacyBackground.isJsonPrimitive()
+                ? legacyBackground.getAsInt()
+                : Integer.parseInt(readProperties("Preference").getProperty("CONFIG_SCREEN_BG", "0"));
+
         JsonObject defaults = SettingsStore.GSON.toJsonTree(new JsonConfigData()).getAsJsonObject();
-        defaults.entrySet().forEach(entry -> {
-            JsonElement model = entry.getValue();
-            if (!model.isJsonPrimitive())
-                return;
-            String key = entry.getKey();
-            String raw = (key.startsWith("CAN_ATTACH_") ? attachment : reward).getProperty(key);
-            if (raw != null) {
-                if (model.getAsJsonPrimitive().isBoolean())
-                    activeJson.addProperty(key, parseBoolean(raw));
-                else
-                    activeJson.addProperty(key, Float.parseFloat(raw));
-            }
-        });
-
+        readRules("Orison", defaults, activeJson);
+        readRules("Reward", defaults, activeJson);
+        source = directory.resolve("config.json");
         JsonConfigData active = SettingsStore.GSON.fromJson(activeJson, JsonConfigData.class);
         if (active.eventEnabledMap == null)
             active.eventEnabledMap = new HashMap<>();
@@ -55,18 +52,23 @@ final class OrisonConfig {
             active.orisonDataMap = new HashMap<>();
         if (active.advOrisonDataMap == null)
             active.advOrisonDataMap = new HashMap<>();
+        Properties events = readProperties("EventEnable");
         events.stringPropertyNames().forEach(id -> active.eventEnabledMap.put(id, parseBoolean(events.getProperty(id))));
+        Properties values = readProperties("OrisonValues");
         values.stringPropertyNames().forEach(id -> legacyOrison(active, id).values = GeneralUtils.stringToIntList(values.getProperty(id)));
+        Properties types = readProperties("OrisonUseType");
         types.stringPropertyNames().forEach(id -> {
             OrisonData data = legacyOrison(active, id);
             if (data.useType == null)
                 data.useType = UseType.valueOf(types.getProperty(id));
         });
+        Properties limits = readProperties("OrisonUseLimit");
         limits.stringPropertyNames().forEach(id -> {
             OrisonData data = legacyOrison(active, id);
             if (data.useLimit == null)
                 data.useLimit = Integer.valueOf(limits.getProperty(id));
         });
+        Properties rarity = readProperties("OrisonRarity");
         rarity.stringPropertyNames().forEach(id -> {
             OrisonData data = legacyOrison(active, id);
             if (data.rarity == null)
@@ -80,18 +82,28 @@ final class OrisonConfig {
 
         JsonConfigData[] slots = new JsonConfigData[2];
         for (int i = 0; i < slots.length; i++) {
-            JsonObject saved = readJson(file, "customConfig" + i);
+            JsonObject saved = readJson("customConfig" + i);
             if (saved != null)
                 slots[i] = SettingsStore.GSON.fromJson(saved, JsonConfigData.class);
         }
-        JsonElement legacyBackground = activeJson.get("CONFIG_SCREEN_BG");
-        int background = legacyBackground != null && legacyBackground.isJsonPrimitive()
-                ? legacyBackground.getAsInt()
-                : Integer.parseInt(preferences.getProperty("CONFIG_SCREEN_BG", "0"));
         if (activeJson.entrySet().isEmpty() && events.isEmpty() && values.isEmpty() && types.isEmpty()
                 && limits.isEmpty() && rarity.isEmpty() && slots[0] == null && slots[1] == null && background == 0)
             return null;
         return new Snapshot(active, null, slots, background);
+    }
+
+    private void readRules(String group, JsonObject defaults, JsonObject active) throws IOException {
+        Properties rules = readProperties(group);
+        for (String key : rules.stringPropertyNames()) {
+            JsonElement model = defaults.get(key);
+            if (model == null || !model.isJsonPrimitive() || key.startsWith("CAN_ATTACH_") != group.equals("Orison"))
+                continue;
+            String raw = rules.getProperty(key);
+            if (model.getAsJsonPrimitive().isBoolean())
+                active.addProperty(key, parseBoolean(raw));
+            else
+                active.addProperty(key, Float.parseFloat(raw));
+        }
     }
 
     private static OrisonData legacyOrison(JsonConfigData config, String legacyId) {
@@ -109,9 +121,10 @@ final class OrisonConfig {
         throw new IllegalArgumentException("Invalid legacy boolean setting");
     }
 
-    private static Properties readProperties(Path file, String name) throws IOException {
+    private Properties readProperties(String name) throws IOException {
+        source = directory.resolve(name + ".properties");
         Properties values = new Properties();
-        try (InputStream input = Files.newInputStream(file.resolveSibling(name + ".properties"))) {
+        try (InputStream input = Files.newInputStream(source)) {
             values.load(input);
         } catch (NoSuchFileException ignored) {
             // This settings group was never saved.
@@ -119,8 +132,9 @@ final class OrisonConfig {
         return values;
     }
 
-    private static JsonObject readJson(Path file, String name) throws IOException {
-        try (Reader reader = Files.newBufferedReader(file.resolveSibling(name + ".json"), StandardCharsets.UTF_8)) {
+    private JsonObject readJson(String name) throws IOException {
+        source = directory.resolve(name + ".json");
+        try (Reader reader = Files.newBufferedReader(source, StandardCharsets.UTF_8)) {
             return SettingsStore.GSON.fromJson(reader, JsonObject.class);
         } catch (NoSuchFileException ignored) {
             return null;

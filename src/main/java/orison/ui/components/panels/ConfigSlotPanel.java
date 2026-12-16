@@ -208,9 +208,11 @@ public class ConfigSlotPanel implements ConfigUIElement {
         }
     }
 
-    public static void renderSaveError(SpriteBatch sb) {
-        FontHelper.renderFontCentered(sb, FontHelper.tipBodyFont, TEXT.get("SAVE_ERROR"),
-                Settings.WIDTH / 2F, 48F * Settings.scale, Settings.RED_TEXT_COLOR);
+    public static void renderSettingsError(SpriteBatch sb) {
+        String file = JsonConfig.unreadableFile();
+        String message = file == null ? TEXT.get("SAVE_ERROR") : String.format(TEXT.get("READ_ERROR"), file);
+        FontHelper.renderFontCentered(sb, FontHelper.tipBodyFont, message,
+                Settings.WIDTH / 2F, Settings.HEIGHT - 26F * Settings.scale, Settings.RED_TEXT_COLOR);
     }
 
     private static void button(SpriteBatch sb, Hitbox hitbox, String label, boolean enabled) {

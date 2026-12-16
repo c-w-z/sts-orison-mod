@@ -13,6 +13,8 @@ import org.junit.Rule;
 import org.junit.Test;
 import org.junit.rules.TemporaryFolder;
 
+import com.google.gson.JsonObject;
+
 import orison.core.abstracts.AbstractOrison.UseType;
 import orison.core.configs.JsonConfig.Preset;
 import orison.core.configs.JsonConfigData.OrisonData;
@@ -70,6 +72,33 @@ public class SettingsStoreTest {
         assertEquals(Integer.valueOf(10), afterOverwrite.active().getOrisonData(ID, true).values.get(0));
         assertTrue(afterOverwrite.apply(Preset.CUSTOM_1));
         assertEquals(Integer.valueOf(10), afterOverwrite.active().getOrisonData(ID, true).values.get(0));
+    }
+
+    @Test
+    public void customSlotKeepsNondefaultRulesWhenEditingAnOrison() throws IOException {
+        Path file = path("settings.json");
+        JsonConfigData legacy = defaults();
+        legacy.eventEnabledMap.put(EVENT, false);
+        legacy.getOrisonData(ID, false).rarity = 0.6F;
+        JsonObject expected = SettingsStore.GSON.toJsonTree(legacy).getAsJsonObject();
+        expected.entrySet().forEach(entry -> {
+            if (!entry.getValue().isJsonPrimitive())
+                return;
+            if (entry.getValue().getAsJsonPrimitive().isBoolean())
+                expected.addProperty(entry.getKey(), !entry.getValue().getAsBoolean());
+            else
+                expected.addProperty(entry.getKey(), 0.37F);
+        });
+        write("config.json", expected.toString());
+        SettingsStore store = new SettingsStore(file, defaults());
+        expected.getAsJsonObject("advOrisonDataMap").getAsJsonObject(ID).addProperty("useLimit", 3);
+        store.edit(s -> s.getOrisonData(ID, true).useLimit = 3);
+        assertTrue(store.savePreset(Preset.CUSTOM_2));
+        assertTrue(store.apply(Preset.CLASSIC));
+
+        SettingsStore reopened = new SettingsStore(file, defaults());
+        assertTrue(reopened.apply(Preset.CUSTOM_2));
+        assertEquals(expected, SettingsStore.GSON.toJsonTree(reopened.active()));
     }
 
     @Test
@@ -133,9 +162,25 @@ public class SettingsStoreTest {
             write("settings.json", text);
             SettingsStore store = new SettingsStore(path("settings.json"), defaults());
             assertTrue(store.hasError());
+            assertEquals("settings.json", store.unreadableFile());
             assertFalse(store.apply(Preset.BALANCED));
             assertEquals(Preset.CLASSIC, store.activePreset());
             assertArrayEquals(text.getBytes(StandardCharsets.UTF_8), Files.readAllBytes(path("settings.json")));
+        }
+    }
+
+    @Test
+    public void namesTheUnreadableLegacyFileAndDoesNotCommitAPartialImport() throws IOException {
+        for (String name : Arrays.asList("config.json", "customConfig1.json", "Reward.properties", "OrisonUseLimit.properties")) {
+            String bad = name.endsWith(".json") ? "{" : name.equals("Reward.properties")
+                    ? "ELITE_DROP_ORISON_CHANCE=bad" : "orison\\:Test=bad";
+            write(name, bad);
+            SettingsStore store = new SettingsStore(path("settings.json"), defaults());
+            assertEquals(name, store.unreadableFile());
+            assertFalse(store.savePreset(Preset.CUSTOM_1));
+            assertFalse(Files.exists(path("settings.json")));
+            assertArrayEquals(bad.getBytes(StandardCharsets.UTF_8), Files.readAllBytes(path(name)));
+            write(name, name.endsWith(".json") ? "{}" : "");
         }
     }
 
@@ -149,6 +194,7 @@ public class SettingsStoreTest {
 
         assertFalse(store.apply(Preset.CLASSIC));
         assertTrue(store.hasError());
+        assertNull(store.unreadableFile());
         assertEquals(Preset.BALANCED, store.activePreset());
         assertFalse(store.savePreset(Preset.CUSTOM_1));
         assertEquals(Preset.BALANCED, store.activePreset());

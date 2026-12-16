@@ -28,7 +28,7 @@ final class SettingsStore {
     private final JsonConfigData classic;
     private final JsonConfigData balanced;
     private Snapshot state;
-    private boolean readFailed;
+    private String unreadableFile;
     private boolean saveFailed;
     private int revision;
 
@@ -51,24 +51,25 @@ final class SettingsStore {
             fillDefaults(loaded);
             state = loaded;
         } catch (NoSuchFileException e) {
+            LegacySettings legacy = new LegacySettings(file.getParent());
             try {
-                Snapshot migrated = OrisonConfig.readLegacy(file, classic);
+                Snapshot migrated = legacy.read(classic);
                 if (migrated != null) {
                     fillDefaults(migrated);
                     state = migrated;
                     save(migrated);
                 }
             } catch (IOException | JsonParseException | IllegalArgumentException ex) {
-                failRead(ex);
+                failRead(legacy.source(), ex);
             }
         } catch (IOException | JsonParseException e) {
-            failRead(e);
+            failRead(file, e);
         }
     }
 
-    private void failRead(Exception error) {
-        readFailed = true;
-        logger.error("Cannot read Orison settings; the original files will not be overwritten", error);
+    private void failRead(Path source, Exception error) {
+        unreadableFile = source.getFileName().toString();
+        logger.error("Cannot read Orison settings from " + source, error);
     }
 
     private void fillDefaults(Snapshot snapshot) {
@@ -99,7 +100,11 @@ final class SettingsStore {
     }
 
     boolean hasError() {
-        return readFailed || saveFailed;
+        return unreadableFile != null || saveFailed;
+    }
+
+    String unreadableFile() {
+        return unreadableFile;
     }
 
     boolean hasPreset(Preset preset) {
@@ -152,7 +157,7 @@ final class SettingsStore {
 
     private boolean save(Snapshot next) {
         revision++;
-        if (readFailed)
+        if (unreadableFile != null)
             return false;
         Path temp = file.resolveSibling(file.getFileName() + ".tmp");
         try {

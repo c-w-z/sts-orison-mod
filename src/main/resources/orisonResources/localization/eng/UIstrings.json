@@ -20,7 +20,7 @@
       "CLASSIC": "Classic",
       "CLASSIC_DETAIL": "Original reward rates and Orison values.",
       "BALANCED": "Balanced",
-      "BALANCED_DETAIL": "Fewer Orison drops and upgrades.",
+      "BALANCED_DETAIL": "Lower drop rates for Orisons and Adv. Orisons.",
       "CUSTOM_1": "Custom 1",
       "CUSTOM_2": "Custom 2",
       "OCCUPIED": "Saved settings",
@@ -33,6 +33,7 @@
       "CONFIRM_OVERWRITE": "Overwrite this saved preset?",
       "CONFIRM": "Confirm",
       "CANCEL": "Cancel",
+      "READ_ERROR": "Cannot read %s. Saving is off. Restore the file from a backup and restart the game.",
       "SAVE_ERROR": "Cannot save Orison settings. The previous file was kept."
     }
   },

@@ -90,4 +90,8 @@ public final class JsonConfig {
     public static boolean hasError() {
         return store.hasError();
     }
+
+    public static String unreadableFile() {
+        return store.unreadableFile();
+    }
 }

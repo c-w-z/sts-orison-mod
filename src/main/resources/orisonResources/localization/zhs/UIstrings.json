@@ -20,7 +20,7 @@
       "CLASSIC": "经典",
       "CLASSIC_DETAIL": "保留原版掉落率和刻印数值。",
       "BALANCED": "平衡",
-      "BALANCED_DETAIL": "降低刻印掉落和进阶频率。",
+      "BALANCED_DETAIL": "降低刻印和高级刻印的掉落率。",
       "CUSTOM_1": "自定义 1",
       "CUSTOM_2": "自定义 2",
       "OCCUPIED": "已有配置",
@@ -33,6 +33,7 @@
       "CONFIRM_OVERWRITE": "要覆盖这个已保存的预设吗？",
       "CONFIRM": "确认",
       "CANCEL": "取消",
+      "READ_ERROR": "无法读取 %s，已暂停保存。请从备份恢复该文件并重启游戏。",
       "SAVE_ERROR": "无法保存刻印设置，原文件未被覆盖。"
     }
   },
