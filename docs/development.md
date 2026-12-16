@@ -22,7 +22,7 @@ steam_path='C:/Program Files (x86)/Steam/steamapps'
    ```sh
    git clone --recurse-submodules https://github.com/C-W-Z/sts-orison-mod.git
    cd sts-orison-mod
-   mvn package "-DSteam.path=$steam_path"
+   mvn -q package "-DSteam.path=$steam_path"
    ```
 
 3. If [Branch protection](#branch-protection) gives a setup for each clone, do it.
@@ -30,8 +30,10 @@ steam_path='C:/Program Files (x86)/Steam/steamapps'
 ## Build and test
 
 ```sh
-mvn package "-DSteam.path=$steam_path"
+mvn -q package "-DSteam.path=$steam_path"
 ```
+
+`-q` prints only warnings and errors. If Maven prints no `[ERROR]` line and exits with code 0, the build succeeded. Run without `-q` to see each step of the build.
 
 Quote the whole `-D` argument. Without the quotes, PowerShell splits it at the `.`, and Maven fails with `No plugin found for prefix '.path=...'`.
 
