@@ -37,11 +37,41 @@ mvn -q package "-DSteam.path=$steam_path"
 
 Quote the whole `-D` argument. Without the quotes, PowerShell splits it at the `.`, and Maven fails with `No plugin found for prefix '.path=...'`.
 
-The project has no automated tests. Run the build after each change to `src/` or `pom.xml`. The build also copies `target/orison.jar` into `$steam_path/common/SlayTheSpire/mods/`. Start the game with ModTheSpire to check the change.
+Run the build after each change to `src/` or `pom.xml`. The build also copies `target/orison.jar` into `$steam_path/common/SlayTheSpire/mods/`. Start the game with ModTheSpire to check the change, or run the [gameplay tests](#gameplay-tests).
 
 CI does not build the mod, because the build needs the jar files of the game and of the Steam Workshop items.
 
 After a pull that changes the commit of the `images` submodule, run `git submodule update`.
+
+## Gameplay tests
+
+The gameplay tests play each scenario in `gametest/` in the game and compare the result with the expected result. Run them after a change to the behavior of an Orison. CI does not run them.
+
+The run script runs the game from a test folder outside the Steam library. Each run starts with empty game and mod profiles in the test folder. Your saves and settings do not change. Set `test_path` to a folder for the tests, for example `../orison-gametest`.
+
+1. Build the mod, then the test mod. The test mod compiles against `target/orison.jar`:
+
+   ```sh
+   mvn -q package "-DSteam.path=$steam_path"
+   mvn -q -f gametest/pom.xml package "-DSteam.path=$steam_path"
+   ```
+
+2. Run the tests:
+
+   ```sh
+   node tools/gametest/run.mjs --steam "$steam_path" --work "$test_path" --report target/gametest.json
+   ```
+
+The script prints one line for each scenario and writes the JSON report. Exit code 0 means that all scenarios gave the expected result. The game log is `$test_path/game.log`. The other parameters are in the `--help` text of the script.
+
+To test another build, for example a release tag, build it in a worktree. Set `tag` to the tag and `build_path` to an empty folder. `-Dmaven.antrun.skip=true` keeps the build from copying the jar into the game:
+
+```sh
+git worktree add --detach "$build_path" "$tag"
+git -C "$build_path" submodule update --init
+mvn -q -f "$build_path/pom.xml" package "-DSteam.path=$steam_path" -Dmaven.antrun.skip=true
+node tools/gametest/run.mjs --steam "$steam_path" --work "$test_path" --orison "$build_path/target/orison.jar" --report target/gametest-tag.json
+```
 
 ## Folders
 
@@ -51,6 +81,8 @@ After a pull that changes the commit of the `images` submodule, run `git submodu
 | `src/main/resources/orisonResources/` | The localization, the default configs and the images of the mod |
 | `src/main/resources/orisonResources/images/` | A Git submodule of [c-w-z/sts-orison-mod-resources](https://github.com/c-w-z/sts-orison-mod-resources) |
 | `docs/design/` | Design docs |
+| `gametest/` | The test mod that plays the [gameplay tests](#gameplay-tests) |
+| `tools/gametest/` | The script that runs the gameplay tests |
 | `tools/markdown-links/` | Markdown link check (see [CI](#ci)) |
 | `.agents/skills/trace-decision/scripts/` | The script that the `trace-decision` skill runs to collect the commits of code lines (see [CI](#ci)) |
 | `.agents/skills/review-design/scripts/` | The script that the `review-design` skill runs to list the landing commits that changed a path (see [CI](#ci)) |

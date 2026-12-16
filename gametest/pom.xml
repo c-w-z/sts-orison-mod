@@ -1,0 +1,72 @@
+<project xmlns="http://maven.apache.org/POM/4.0.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+
+    <!-- A separate mod that plays the gameplay tests. The build of the Orison mod does not include it. -->
+
+    <properties>
+        <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
+        <!-- The game runs on Java 8. release also checks the code against the Java 8 API. -->
+        <maven.compiler.release>8</maven.compiler.release>
+        <!-- desktop-1.0.jar holds the Log4j plugin processor. The mod has no Log4j plugins. -->
+        <maven.compiler.proc>none</maven.compiler.proc>
+
+        <!--CHANGE THIS TO YOUR STEAM INSTALLATION-->
+        <Steam.path>D:/SteamLibrary/steamapps/</Steam.path>
+        <!-- The harness compiles against the Orison mod that the root pom.xml builds. -->
+        <Orison.jar>${project.basedir}/../target/orison.jar</Orison.jar>
+    </properties>
+
+    <name>Orison gameplay tests</name>
+    <version>0.1.0</version>
+    <groupId>orison</groupId>
+    <artifactId>orison-gametest</artifactId>
+
+    <dependencies>
+        <dependency>
+            <groupId>com.megacrit.cardcrawl</groupId>
+            <artifactId>slaythespire</artifactId>
+            <version>12-18-2022</version>
+            <scope>system</scope>
+            <systemPath>${Steam.path}/common/SlayTheSpire/desktop-1.0.jar</systemPath>
+        </dependency>
+        <dependency>
+            <groupId>com.evacipated.cardcrawl</groupId>
+            <artifactId>modthespire</artifactId>
+            <version>3.30.0</version>
+            <scope>system</scope>
+            <systemPath>${Steam.path}/workshop/content/646570/1605060445/ModTheSpire.jar</systemPath>
+        </dependency>
+        <dependency>
+            <groupId>basemod</groupId>
+            <artifactId>basemod</artifactId>
+            <version>5.29.0</version>
+            <scope>system</scope>
+            <systemPath>${Steam.path}/workshop/content/646570/1605833019/BaseMod.jar</systemPath>
+        </dependency>
+        <dependency>
+            <groupId>orison</groupId>
+            <artifactId>orison</artifactId>
+            <version>local</version>
+            <scope>system</scope>
+            <systemPath>${Orison.jar}</systemPath>
+        </dependency>
+    </dependencies>
+
+    <build>
+        <finalName>${project.artifactId}</finalName>
+        <plugins>
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-compiler-plugin</artifactId>
+                <version>3.13.0</version>
+                <configuration>
+                    <compilerArgs>
+                        <!-- New JDKs warn that release 8 is obsolete. The game needs Java 8. -->
+                        <arg>-Xlint:-options</arg>
+                    </compilerArgs>
+                </configuration>
+            </plugin>
+        </plugins>
+    </build>
+</project>
