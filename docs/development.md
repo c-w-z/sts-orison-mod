@@ -6,7 +6,7 @@ Install, settings and general use are in the [README](../README.md). The rules f
 
 The tools of the project:
 
-- JDK 8 or later. The build compiles for Java 8.
+- JDK 9 or later. The build compiles for Java 8 with `--release 8`.
 - [Maven](https://maven.apache.org/).
 - Slay the Spire on Steam, and the Steam Workshop items [ModTheSpire](https://steamcommunity.com/workshop/filedetails/?id=1605060445), [BaseMod](https://steamcommunity.com/workshop/filedetails/?id=1605833019) and [StSLib](https://steamcommunity.com/workshop/filedetails/?id=1609158507). The build reads their jar files from the Steam library folder.
 
