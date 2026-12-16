@@ -75,6 +75,44 @@ public class SettingsStoreTest {
     }
 
     @Test
+    public void restoringAnEventToItsDefaultDoesNotRequireConfirmation() throws IOException {
+        Path file = path("settings.json");
+        write("config.json", "{\"eventEnabledMap\":{\"orison:Event\":true}}");
+        SettingsStore store = new SettingsStore(file, defaults());
+        assertFalse(store.hasError());
+        assertFalse(store.hasUnsavedPresetChanges());
+        for (Preset preset : Arrays.asList(Preset.CLASSIC, Preset.BALANCED)) {
+            assertTrue(store.apply(preset));
+            store.edit(s -> s.eventEnabledMap.put(EVENT, false));
+            assertTrue(store.hasUnsavedPresetChanges());
+            store.edit(s -> s.eventEnabledMap.put(EVENT, true));
+            assertTrue(store.active().eventEnabledMap.getOrDefault(EVENT, true));
+            assertFalse(store.hasUnsavedPresetChanges());
+            assertFalse(new SettingsStore(file, defaults()).hasUnsavedPresetChanges());
+        }
+    }
+
+    @Test
+    public void changedBuiltInPresetsKeepTheOldValuesAsCustomSettings() throws IOException {
+        Path file = path("settings.json");
+        for (Preset preset : Arrays.asList(Preset.CLASSIC, Preset.BALANCED)) {
+            SettingsStore original = new SettingsStore(file, defaults());
+            assertTrue(original.apply(preset));
+            assertEquals(preset, new SettingsStore(file, defaults()).activePreset());
+
+            JsonConfigData updated = defaults();
+            updated.getOrisonData(ID, false).values.set(0, 8);
+            SettingsStore reopened = new SettingsStore(file, updated);
+            assertNull(reopened.activePreset());
+            assertTrue(reopened.hasUnsavedPresetChanges());
+            assertEquals(Integer.valueOf(5), reopened.active().getOrisonData(ID, false).values.get(0));
+            assertTrue(reopened.apply(preset));
+            assertEquals(Integer.valueOf(8), reopened.active().getOrisonData(ID, false).values.get(0));
+            assertEquals(preset, reopened.activePreset());
+        }
+    }
+
+    @Test
     public void customSlotKeepsNondefaultRulesWhenEditingAnOrison() throws IOException {
         Path file = path("settings.json");
         JsonConfigData legacy = defaults();

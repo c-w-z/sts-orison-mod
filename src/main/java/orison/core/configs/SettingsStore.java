@@ -49,6 +49,10 @@ final class SettingsStore {
             if (loaded == null || loaded.schemaVersion != SCHEMA_VERSION || loaded.active == null)
                 throw new JsonParseException("Missing settings or unsupported schema version");
             fillDefaults(loaded);
+            Preset preset = loaded.activePreset;
+            if ((preset == Preset.CLASSIC || preset == Preset.BALANCED)
+                    && !GSON.toJsonTree(loaded.active).equals(GSON.toJsonTree(getPreset(preset))))
+                loaded.activePreset = null;
             state = loaded;
         } catch (NoSuchFileException e) {
             LegacySettings legacy = new LegacySettings(file.getParent());
@@ -137,6 +141,7 @@ final class SettingsStore {
     void edit(Consumer<JsonConfigData> change) {
         JsonConfigData next = state.active.copy();
         change.accept(next);
+        next.normalizeEvents();
         save(new Snapshot(next, null, state.customSlots, state.background));
     }
 
@@ -178,7 +183,7 @@ final class SettingsStore {
     static final class Snapshot {
         private final int schemaVersion;
         private final JsonConfigData active;
-        private final Preset activePreset;
+        private Preset activePreset;
         private JsonConfigData[] customSlots;
         private final int background;
 

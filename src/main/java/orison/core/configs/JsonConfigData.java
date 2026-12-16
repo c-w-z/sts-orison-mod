@@ -92,12 +92,17 @@ public class JsonConfigData {
         return copy;
     }
 
+    void normalizeEvents() {
+        if (eventEnabledMap == null)
+            eventEnabledMap = new HashMap<>();
+        else
+            eventEnabledMap.values().removeIf(value -> !Boolean.FALSE.equals(value));
+    }
+
     void fillDefaults(JsonConfigData defaults) {
         orisonDataMap = fillDefaults(orisonDataMap, defaults.orisonDataMap);
         advOrisonDataMap = fillDefaults(advOrisonDataMap, defaults.advOrisonDataMap);
-        if (eventEnabledMap == null)
-            eventEnabledMap = new HashMap<>();
-        eventEnabledMap.values().removeIf(value -> value == null);
+        normalizeEvents();
 
         MONSTER_DROP_ORISON_CHANCE = chance(MONSTER_DROP_ORISON_CHANCE, defaults.MONSTER_DROP_ORISON_CHANCE);
         MONSTER_DROP_ORISON_ADV_CHANCE = chance(MONSTER_DROP_ORISON_ADV_CHANCE, defaults.MONSTER_DROP_ORISON_ADV_CHANCE);
