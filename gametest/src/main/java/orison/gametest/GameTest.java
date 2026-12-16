@@ -131,7 +131,7 @@ public class GameTest implements PostInitializeSubscriber, PostUpdateSubscriber 
                     finish("done", null);
                 } else if (!scenarios.get(scenarioIndex).available()) {
                     Scenario scenario = scenarios.get(scenarioIndex);
-                    record(scenario.result(Scenario.Outcome.ABSENT, "The build has no class for the Orison"));
+                    addResult(scenario.result(Scenario.Outcome.ABSENT, "The build has no class for the Orison"));
                 } else if (stable(inDungeon())) {
                     Scenario scenario = scenarios.get(scenarioIndex);
                     logger.info("Scenario " + scenario.orison + (scenario.adv ? " (advanced)" : "") + ": "
@@ -153,7 +153,7 @@ public class GameTest implements PostInitializeSubscriber, PostUpdateSubscriber 
                             scenario.runStep(stepIndex);
                             stepIndex++;
                         } else {
-                            record(scenario.result());
+                            addResult(scenario.result());
                             goTo(Step.NEXT_SCENARIO);
                         }
                     } catch (RuntimeException | LinkageError e) {
@@ -167,7 +167,7 @@ public class GameTest implements PostInitializeSubscriber, PostUpdateSubscriber 
         }
     }
 
-    private void record(Map<String, Object> result) {
+    private void addResult(Map<String, Object> result) {
         logger.info("Result: " + result);
         results.add(result);
         scenarioIndex++;
@@ -175,7 +175,7 @@ public class GameTest implements PostInitializeSubscriber, PostUpdateSubscriber 
 
     private void recordError(Scenario scenario, Throwable t) {
         logger.error("Scenario " + scenario.orison + " failed", t);
-        record(scenario.result(Scenario.Outcome.ERROR, t.toString()));
+        addResult(scenario.result(Scenario.Outcome.ERROR, t.toString()));
     }
 
     private void goTo(Step next) {
