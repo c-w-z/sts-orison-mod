@@ -1,0 +1,169 @@
+import { spawn } from 'node:child_process';
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const HELP = `Usage: node tools/gametest/run.mjs --steam <steamapps> --work <folder> --report <file> [options]
+
+Plays the gameplay tests of the Orison mod in Slay the Spire and prints the results.
+
+The script runs the game from a test folder, not from the game folder in the Steam library. The
+game writes its preferences, saves and run history into the test folder. ModTheSpire and the mods
+write their settings into <folder>/localappdata. Each run starts from empty profiles.
+
+Options:
+  --steam <steamapps>  The steamapps folder of the Steam library that holds Slay the Spire,
+                       ModTheSpire, BaseMod and StSLib. Required.
+  --work <folder>      The test folder. The script creates it, or uses a folder that it created
+                       before. It refuses another folder that is not empty. Required.
+  --report <file>      The JSON report that the test mod writes. Required.
+  --orison <jar>       The Orison mod to test. Default: target/orison.jar.
+  --harness <jar>      The test mod. Default: gametest/target/orison-gametest.jar.
+  --timeout <seconds>  Stop the game after this time. Default: 300.
+
+Example, with steam_path set to the steamapps folder:
+  node tools/gametest/run.mjs --steam "$steam_path" --work ../orison-gametest --report target/gametest.json
+
+Exit codes:
+  0  All scenarios gave the expected result.
+  1  A scenario gave another result, or the run did not finish.
+  2  Wrong input.
+`;
+
+// The file that marks a test folder that this script created.
+const MARKER = '.orison-gametest';
+// The folders that the game and ModTheSpire write. The script empties them before each run.
+const PROFILE_DIRS = ['preferences', 'saves', 'runs', 'sendToDevs', 'localappdata'];
+const MOD_IDS = 'basemod,stslib,orison,orisongametest';
+
+function fail(message, code) {
+  console.error(message);
+  process.exit(code);
+}
+
+function parseArgs(argv) {
+  if (argv.length === 1 && (argv[0] === '--help' || argv[0] === '-h')) {
+    process.stdout.write(HELP);
+    process.exit(0);
+  }
+  const options = { orison: 'target/orison.jar', harness: 'gametest/target/orison-gametest.jar', timeout: '300' };
+  const names = new Set(['steam', 'work', 'report', 'orison', 'harness', 'timeout']);
+  for (let i = 0; i < argv.length; i += 2) {
+    const name = argv[i].replace(/^--/, '');
+    if (!argv[i].startsWith('--') || !names.has(name) || argv[i + 1] === undefined)
+      fail(`Wrong argument: ${argv[i]}. Run the script with --help.`, 2);
+    options[name] = argv[i + 1];
+  }
+  for (const name of ['steam', 'work', 'report'])
+    if (!options[name]) fail(`--${name} is required. Run the script with --help.`, 2);
+  const timeout = Number(options.timeout);
+  if (!Number.isInteger(timeout) || timeout <= 0) fail('--timeout must be a positive integer.', 2);
+  return { ...options, timeout };
+}
+
+function requireFile(file, what) {
+  if (!fs.existsSync(file)) fail(`${what} does not exist: ${file}`, 2);
+  return file;
+}
+
+function prepareWorkFolder(work, game) {
+  const resolvedGame = path.resolve(game);
+  const resolvedWork = path.resolve(work);
+  if (resolvedWork === resolvedGame || resolvedWork.startsWith(resolvedGame + path.sep))
+    fail(`--work must be outside the game folder: ${resolvedGame}`, 2);
+  if (fs.existsSync(work) && fs.readdirSync(work).length > 0 && !fs.existsSync(path.join(work, MARKER)))
+    fail(`--work is a folder that the script did not create, and it is not empty: ${resolvedWork}`, 2);
+  fs.mkdirSync(work, { recursive: true });
+  fs.writeFileSync(path.join(work, MARKER), 'A test folder of tools/gametest/run.mjs.\n');
+  for (const dir of [...PROFILE_DIRS, 'mods']) {
+    fs.rmSync(path.join(work, dir), { recursive: true, force: true });
+  }
+  fs.mkdirSync(path.join(work, 'mods'));
+  fs.mkdirSync(path.join(work, 'localappdata'));
+}
+
+// desktop-1.0.jar is about 350 MB, so the script copies it only when it changed.
+function copyIfChanged(source, target) {
+  const s = fs.statSync(source);
+  if (fs.existsSync(target)) {
+    const t = fs.statSync(target);
+    if (t.size === s.size && t.mtimeMs === s.mtimeMs) return;
+  }
+  fs.copyFileSync(source, target);
+  fs.utimesSync(target, s.atime, s.mtime);
+}
+
+// After a crash, ModTheSpire shows the error in a window and does not exit.
+const CRASH_LINE = 'Game crashed.';
+
+function runGame(java, work, report, timeout) {
+  const logPath = path.join(work, 'game.log');
+  const log = fs.openSync(logPath, 'w');
+  const child = spawn(java, ['-jar', 'ModTheSpire.jar', '--skip-launcher', '--skip-intro', '--mods', MOD_IDS], {
+    cwd: work,
+    env: { ...process.env, LOCALAPPDATA: path.resolve(work, 'localappdata'), ORISON_GAMETEST_REPORT: report },
+    stdio: ['ignore', log, log],
+  });
+  return new Promise((resolve) => {
+    const stop = (message) => {
+      clearTimeout(timer);
+      clearInterval(crashCheck);
+      child.kill();
+      resolve(message);
+    };
+    const timer = setTimeout(() => stop(`The game did not exit in ${timeout} seconds.`), timeout * 1000);
+    const crashCheck = setInterval(() => {
+      if (fs.readFileSync(logPath, 'utf8').includes(CRASH_LINE)) stop('The game crashed.');
+    }, 1000);
+    child.on('error', (error) => stop(`Cannot start the game: ${error.message}`));
+    child.on('exit', () => stop(null));
+  });
+}
+
+const options = parseArgs(process.argv.slice(2));
+const steam = options.steam;
+const game = path.join(steam, 'common', 'SlayTheSpire');
+const workshop = path.join(steam, 'workshop', 'content', '646570');
+const java = requireFile(path.join(game, 'jre', 'bin', process.platform === 'win32' ? 'java.exe' : 'java'), 'The Java of the game');
+const inputs = {
+  'desktop-1.0.jar': requireFile(path.join(game, 'desktop-1.0.jar'), 'The game jar'),
+  'steam_appid.txt': requireFile(path.join(game, 'steam_appid.txt'), 'The Steam app ID file of the game'),
+  'ModTheSpire.jar': requireFile(path.join(workshop, '1605060445', 'ModTheSpire.jar'), 'ModTheSpire'),
+};
+const mods = {
+  'BaseMod.jar': requireFile(path.join(workshop, '1605833019', 'BaseMod.jar'), 'BaseMod'),
+  'StSLib.jar': requireFile(path.join(workshop, '1609158507', 'StSLib.jar'), 'StSLib'),
+  'orison.jar': requireFile(options.orison, 'The Orison mod'),
+  'orison-gametest.jar': requireFile(options.harness, 'The test mod'),
+};
+
+const work = options.work;
+const report = path.resolve(options.report);
+prepareWorkFolder(work, game);
+for (const [name, source] of Object.entries(inputs)) copyIfChanged(source, path.join(work, name));
+for (const [name, source] of Object.entries(mods)) fs.copyFileSync(source, path.join(work, 'mods', name));
+fs.mkdirSync(path.dirname(report), { recursive: true });
+fs.rmSync(report, { force: true });
+
+const runError = await runGame(java, work, report, options.timeout);
+const log = path.resolve(work, 'game.log');
+if (runError) fail(`${runError} The game log is ${log}.`, 1);
+if (!fs.existsSync(report)) fail(`The game exited without a report. The game log is ${log}.`, 1);
+
+const result = JSON.parse(fs.readFileSync(report, 'utf8'));
+// ModTheSpire loads a Workshop copy of the Orison mod instead when the copy has a higher version.
+// Windows paths do not depend on case, and Java and Node.js can write the drive letter differently.
+const samePath = (a, b) => (process.platform === 'win32' ? a.toLowerCase() === b.toLowerCase() : a === b);
+const loaded = result.orisonJar ? path.resolve(fileURLToPath(result.orisonJar)) : '';
+const expected = path.resolve(work, 'mods', 'orison.jar');
+if (!samePath(loaded, expected)) fail(`The game loaded another Orison mod: ${result.orisonJar}. Expected ${expected}.`, 1);
+
+console.log(`Orison ${result.orisonVersion}, ${result.character}, seed ${result.seed}, ${result.encounter}`);
+for (const r of result.results) {
+  const mark = r.pass ? 'PASS' : 'FAIL';
+  console.log(`${mark}  ${r.orison} (${r.variant}): ${r.setup}. Expected ${r.expected}, actual ${r.actual}.`);
+}
+if (result.status !== 'done') fail(`The run did not finish: ${result.status}. ${result.error ?? ''}`, 1);
+const failed = result.results.filter((r) => !r.pass).length;
+console.log(`${result.results.length - failed} passed, ${failed} failed. Report: ${report}`);
+process.exit(failed === 0 ? 0 : 1);
