@@ -6,8 +6,10 @@
         <ModID>orison</ModID>
 
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
-        <maven.compiler.source>1.8</maven.compiler.source>
-        <maven.compiler.target>1.8</maven.compiler.target>
+        <!-- The game runs on Java 8. release also checks the code against the Java 8 API. -->
+        <maven.compiler.release>8</maven.compiler.release>
+        <!-- desktop-1.0.jar holds the Log4j plugin processor. The mod has no Log4j plugins. -->
+        <maven.compiler.proc>none</maven.compiler.proc>
         <SlayTheSpire.version>12-18-2022</SlayTheSpire.version>
         <ModTheSpire.version>3.30.0</ModTheSpire.version>
 
@@ -57,6 +59,17 @@
     <build>
         <finalName>${project.artifactId}</finalName>
         <plugins>
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-compiler-plugin</artifactId>
+                <version>3.13.0</version>
+                <configuration>
+                    <compilerArgs>
+                        <!-- New JDKs warn that release 8 is obsolete. The game needs Java 8. -->
+                        <arg>-Xlint:-options</arg>
+                    </compilerArgs>
+                </configuration>
+            </plugin>
             <plugin>
                 <groupId>org.apache.maven.plugins</groupId>
                 <artifactId>maven-antrun-plugin</artifactId>
