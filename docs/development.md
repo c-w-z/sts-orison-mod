@@ -22,7 +22,7 @@ steam_path='C:/Program Files (x86)/Steam/steamapps'
    ```sh
    git clone --recurse-submodules https://github.com/C-W-Z/sts-orison-mod.git
    cd sts-orison-mod
-   mvn package -DSteam.path="$steam_path"
+   mvn package "-DSteam.path=$steam_path"
    ```
 
 3. If [Branch protection](#branch-protection) gives a setup for each clone, do it.
@@ -30,8 +30,10 @@ steam_path='C:/Program Files (x86)/Steam/steamapps'
 ## Build and test
 
 ```sh
-mvn package -DSteam.path="$steam_path"
+mvn package "-DSteam.path=$steam_path"
 ```
+
+Quote the whole `-D` argument. Without the quotes, PowerShell splits it at the `.`, and Maven fails with `No plugin found for prefix '.path=...'`.
 
 The project has no automated tests. Run the build after each change to `src/` or `pom.xml`. The build also copies `target/orison.jar` into `$steam_path/common/SlayTheSpire/mods/`. Start the game with ModTheSpire to check the change.
 
