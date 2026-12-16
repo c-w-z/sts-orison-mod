@@ -28,7 +28,8 @@ Use a template in `.github/ISSUE_TEMPLATE/`. Complete all required fields. Compl
 - Write the PR title and the PR body as [Message format](#message-format) says.
 - Do not force-push `main`, and do not rewrite the commits that are in `main`.
 - **Comment for the reviewer:** After you open the PR, add a comment. Name the main files and the files that only follow the change. Give the checks that CI does not do, with the results that you saw, for example a manual test or a measurement. Do not write a result that you did not see.
-  - Do not write build, test or link check results. CI shows them.
+  - Report local build and test results if CI does not run those checks.
+  - Do not repeat results that CI shows.
   - If you did no check beyond CI, write "None beyond CI".
   - For a visual change, attach a screenshot.
 
@@ -85,7 +86,7 @@ Each item is a `##` section. Leave out a section that does not apply.
 - **Why:** Say why the change is needed before you say why you chose this solution. Give a source for each statement (see [Sources of the reason](#sources-of-the-reason)).
 - **Rejected, Cost and Evidence:** Each one holds a list with one item for each rejected option, accepted cost or fact.
   - `## Cost` gives a cost of the chosen option. A later reader then knows that the cost was accepted and not missed. To remove an accepted cost, first overturn the decision.
-  - `## Evidence` gives facts that the diff and CI do not show. Examples are a measurement, an experiment or the behavior of an external program. Do not write build or test results, or the results of a grep or a link check. CI checks them.
+  - `## Evidence` gives facts that the diff and CI do not show. Examples are a measurement, an experiment or the behavior of an external program. Report a local check here only if its result supports a statement in `## Why`.
   - For an overturned decision, give an item in `## Rejected` that says why the change does not keep it.
 - Write each fact in one section only. A common mistake is to give the reason against a rejected option in `## Why` and again in `## Rejected`. Another is to give a cost of the chosen option in `## Why` and not in `## Cost`.
 - **Summary:** Name each change at the level of behavior: which rule, step, command or output changes. Do not repeat what the diff shows, for example the text of a rule, in your own words or not. Do not give the reason for a detail. Do not list every commit.
@@ -134,8 +135,7 @@ The maintainer merges. The merge copies the PR body into the landing commit (see
    - Does a doc tell how something changed? Docs give only the current state (see [Writing style](docs/doc-rules.md#writing-style)).
 
 3. CI does not build the mod. If you changed `src/` or `pom.xml`, run the build without `-q`, start the game with ModTheSpire, and check the changed behavior in a run.
-   - Give the build warnings and the result of the check in the comment for the reviewer. CI does not show these results.
-   - Give such a result in `## Evidence` only when it supports a statement in `## Why`.
+   - Include the build warnings and the result of the game check in the comment for the reviewer.
 
 ## Rejected approaches
 
