@@ -33,7 +33,7 @@ steam_path='C:/Program Files (x86)/Steam/steamapps'
 mvn -q package "-DSteam.path=$steam_path"
 ```
 
-`-q` prints only warnings and errors. If Maven prints no `[ERROR]` line and exits with code 0, the build succeeded. Run without `-q` to see each step of the build.
+`-q` prints only errors. If Maven prints no `[ERROR]` line and exits with code 0, the build succeeded. Run without `-q` to see the warnings and each step of the build, for example after a change to `pom.xml` or to the JDK.
 
 Quote the whole `-D` argument. Without the quotes, PowerShell splits it at the `.`, and Maven fails with `No plugin found for prefix '.path=...'`.
 

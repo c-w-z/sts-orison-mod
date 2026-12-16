@@ -133,7 +133,9 @@ The maintainer merges. The merge copies the PR body into the landing commit (see
    - Does the change add or change a decision? If yes, does the draft of the landing commit message follow [Message format](#message-format)? For a PR, the draft is its PR body.
    - Does a doc tell how something changed? Docs give only the current state (see [Writing style](docs/doc-rules.md#writing-style)).
 
-3. CI does not build the mod. If you changed `src/` or `pom.xml`, start the game with ModTheSpire, and check the changed behavior in a run.
+3. CI does not build the mod. If you changed `src/` or `pom.xml`, run the build without `-q`, start the game with ModTheSpire, and check the changed behavior in a run.
+   - Give the build warnings and the result of the check in the comment for the reviewer. CI does not show these results.
+   - Give such a result in `## Evidence` only when it supports a statement in `## Why`.
 
 ## Rejected approaches
 
