@@ -12,9 +12,9 @@ The word "Orison" and the images, most of the orison mechanics, and text in the 
 
 - **模組名稱**：刻印 Orison
 - **對應遊戲**：殺戮尖塔 (Slay the Spire) (by MegaCrit)
-- **模組作者**：Icya (C-W-Z)
+- **模組作者**：Icya (c-w-z)
 - **原作作者**：B.I.A.V.Studio
-- **發布平台**：[Steam Workshop Link](https://steamcommunity.com/sharedfiles/filedetails/?edit=true&id=3550528092), [GitHub Link](https://github.com/C-W-Z/sts-orison-mod)
+- **發布平台**：[Steam Workshop Link](https://steamcommunity.com/sharedfiles/filedetails/?edit=true&id=3550528092), [GitHub Link](https://github.com/c-w-z/sts-orison-mod)
 - **模組依賴**:
   - ModTheSpire: [Steam Workshop Link](https://steamcommunity.com/workshop/filedetails/?id=1605060445), [GitHub Link](https://github.com/kiooeht/ModTheSpire)
   - BaseMod: [Steam Workshop Link](https://steamcommunity.com/workshop/filedetails/?id=1605833019), [GitHub Link](https://github.com/daviscook477/BaseMod)
@@ -36,7 +36,7 @@ However, all included art, text, and other media assets are excluded from this l
 
 - **原作名稱**：忘卻前夜（Morimens）
 - **原作作者**：B.I.A.V.Studio
-- **授權方式**：已獲原作者**明確授權**，允許本模組作者 Icya (C-W-Z) 將原作內容**非商業性使用與改編**於本模組中
+- **授權方式**：已獲原作者**明確授權**，允許本模組作者 Icya (c-w-z) 將原作內容**非商業性使用與改編**於本模組中
 - **授權範圍**：
   - 非專屬（non-exclusive）
   - 僅限非商業用途（non-commercial use only）
@@ -52,7 +52,7 @@ However, all included art, text, and other media assets are excluded from this l
 
 本模組亦包含以下非原作內容：
 
-- 由 Icya (C-W-Z) 製作的原創內容（包括程式碼、原創機制、原創刻印、原創事件、原創風味文字等）
+- 由 Icya (c-w-z) 製作的原創內容（包括程式碼、原創機制、原創刻印、原創事件、原創風味文字等）
 - 由玩家社群協助提供之部分內容
 
 > 所有原創或社群提供內容，均未抄襲其他商業作品，並在尊重原作風格下進行創作與調整。
@@ -95,5 +95,5 @@ However, all included art, text, and other media assets are excluded from this l
 ## 聯絡方式／問題回報 Contact / Issue Reporting
 
 1. 在[Steam Workshop](https://steamcommunity.com/sharedfiles/filedetails/?edit=true&id=3550528092)留言區或討論區留言
-2. 在本模組的[GitHub Repository](https://github.com/C-W-Z/sts-orison-mod)發Issue
+2. 在本模組的[GitHub Repository](https://github.com/c-w-z/sts-orison-mod)發Issue
 3. 在Discord社群「忘卻前夜Morimens（全球頻道）」同人創作區 — 「Slay the Spire Morimens Modding Log」討論串中回報

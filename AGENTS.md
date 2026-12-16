@@ -25,7 +25,7 @@ Design docs are in `docs/design/`.
 - Write messages and reports to the user in the language that the user uses in the conversation. Write docs, code, commits, PRs and issues in the languages that Languages in `docs/doc-rules.md` gives.
 - Make every commit with the `commit` skill.
 - Ask the user before you do an action that changes something outside the local clone, for example a push, a merge or a GitHub comment.
-- `src/main/resources/orisonResources/images/` is a Git submodule of `C-W-Z/sts-orison-mod-resources`. Change the images in that repository, then commit the new submodule commit in this repository.
+- `src/main/resources/orisonResources/images/` is a Git submodule of `c-w-z/sts-orison-mod-resources`. Change the images in that repository, then commit the new submodule commit in this repository.
 - The art, text and other media from Morimens are not under the MIT License (see `README.md`). Do not copy them out of this mod.
 
 ## Skills

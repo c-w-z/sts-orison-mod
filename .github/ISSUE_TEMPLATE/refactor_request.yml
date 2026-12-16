@@ -32,7 +32,7 @@ body:
     id: direction
     attributes:
       label: Direction
-      description: How do you want to change the code? Which behaviors must stay the same (for example the [design goals](https://github.com/C-W-Z/sts-orison-mod/blob/main/docs/design/goals.md))?
+      description: How do you want to change the code? Which behaviors must stay the same (for example the [design goals](https://github.com/c-w-z/sts-orison-mod/blob/main/docs/design/goals.md))?
     validations:
       required: true
   - type: textarea

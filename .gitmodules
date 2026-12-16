@@ -1,4 +1,4 @@
 [submodule "src/main/resources/orisonResources/images"]
 	path = src/main/resources/orisonResources/images
-	url = git@github.com:C-W-Z/sts-orison-mod-resources.git
+	url = git@github.com:c-w-z/sts-orison-mod-resources.git
 	branch = master
