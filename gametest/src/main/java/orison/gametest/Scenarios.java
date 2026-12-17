@@ -240,7 +240,8 @@ public final class Scenarios {
     private static Scenario mirror(boolean adv, int copies) {
         return new Scenario("common", "Mirror", adv,
                 "Strike with the Orison and 9 Defend in the deck. Look at the cards at combat start",
-                "Strike copies " + signed(copies) + " without the Orison, Retain on the original: yes")
+                "Strike copies " + signed(copies) + " without the Orison, in the draw pile or the hand " + copies
+                        + ", Retain on the original: yes")
                 .deck(s -> deck(withOrison(s, new Strike_Red()), 9))
                 .step(s -> {
                 })
@@ -255,8 +256,12 @@ public final class Scenarios {
                     List<AbstractCard> copyCards = strikes.stream().filter(c -> c != original)
                             .collect(Collectors.toList());
                     boolean copyHasOrison = copyCards.stream().anyMatch(Scenarios::hasOrison);
+                    // Mirror shuffles the copies into the draw pile. The opening hand can draw some of them.
+                    long drawPileOrHand = copyCards.stream()
+                            .filter(c -> player().drawPile.contains(c) || player().hand.contains(c)).count();
                     return "Strike copies " + signed(copyCards.size())
                             + (copyHasOrison ? " with the Orison" : " without the Orison")
+                            + ", in the draw pile or the hand " + drawPileOrHand
                             + ", Retain on the original: " + yesNo(original != null && original.selfRetain);
                 });
     }
@@ -303,7 +308,7 @@ public final class Scenarios {
         // The opening hand has 5 Defend. After the play, 5 copies fill the hand to the limit of 10 cards.
         return new Scenario("event", "LexGenis", adv,
                 "Play Strike with the Orison. Then remove the copies, return the Strike to the hand and play it again",
-                "First play: copies +5, costs [" + (1 - reduction) + "], Exhaust: yes, Ethereal: yes;"
+                "First play: copies +5, all Strike: yes, costs [" + (1 - reduction) + "], Exhaust: yes, Ethereal: yes;"
                         + " second play: copies +0")
                 .step(s -> {
                     s.save("hand", uuids(player().hand));
@@ -312,6 +317,8 @@ public final class Scenarios {
                 .step(s -> {
                     List<AbstractCard> copies = added(player().hand, s.get("hand"));
                     s.save("first", "copies " + signed(copies.size())
+                            + ", all Strike: " + yesNo(!copies.isEmpty()
+                                    && copies.stream().allMatch(c -> c.cardID.equals(Strike_Red.ID)))
                             + ", costs " + new TreeSet<>(copies.stream().map(c -> c.costForTurn).collect(Collectors.toList()))
                             + ", Exhaust: " + yesNo(!copies.isEmpty() && copies.stream().allMatch(c -> c.exhaust))
                             + ", Ethereal: " + yesNo(!copies.isEmpty() && copies.stream().allMatch(c -> c.isEthereal)));

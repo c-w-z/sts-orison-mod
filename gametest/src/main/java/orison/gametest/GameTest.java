@@ -145,23 +145,32 @@ public class GameTest implements PostInitializeSubscriber, PostUpdateSubscriber 
                     }
                 }
                 break;
-            case RUN_STEP:
-                if (stable(AbstractDungeon.getCurrRoom() != previousRoom && playerCanAct())) {
-                    Scenario scenario = scenarios.get(scenarioIndex);
-                    try {
-                        if (stepIndex < scenario.stepCount()) {
-                            scenario.runStep(stepIndex);
-                            stepIndex++;
-                        } else {
-                            addResult(scenario.result());
-                            goTo(Step.NEXT_SCENARIO);
-                        }
-                    } catch (RuntimeException | LinkageError e) {
-                        recordError(scenario, e);
+            case RUN_STEP: {
+                boolean inCombat = AbstractDungeon.getCurrRoom() != previousRoom;
+                boolean ended = inCombat && combatEnded();
+                // stable() counts frames for one condition, so each frame calls it once.
+                if (!stable(ended || (inCombat && playerCanAct())))
+                    break;
+                Scenario scenario = scenarios.get(scenarioIndex);
+                try {
+                    if (ended && stepIndex < scenario.stepCount()) {
+                        // A wrong result can kill the enemy. The player cannot act after that.
+                        addResult(scenario.result(Scenario.Outcome.ERROR,
+                                "The combat ended before step " + (stepIndex + 1) + " of " + scenario.stepCount()));
+                        goTo(Step.NEXT_SCENARIO);
+                    } else if (stepIndex < scenario.stepCount()) {
+                        scenario.runStep(stepIndex);
+                        stepIndex++;
+                    } else {
+                        addResult(scenario.result());
                         goTo(Step.NEXT_SCENARIO);
                     }
+                } catch (RuntimeException | LinkageError e) {
+                    recordError(scenario, e);
+                    goTo(Step.NEXT_SCENARIO);
                 }
                 break;
+            }
             default:
                 break;
         }
@@ -252,14 +261,27 @@ public class GameTest implements PostInitializeSubscriber, PostUpdateSubscriber 
             return false;
         AbstractRoom room = AbstractDungeon.getCurrRoom();
         GameActionManager actions = AbstractDungeon.actionManager;
+        // The game ends the combat some frames after the last enemy dies, and takes no input in those frames.
         return room instanceof MonsterRoom
                 && room.phase == AbstractRoom.RoomPhase.COMBAT
-                && !room.isBattleOver
+                && !room.isBattleEnding()
                 && !AbstractDungeon.isScreenUp
                 && actions.phase == GameActionManager.Phase.WAITING_ON_USER
                 && actions.actions.isEmpty()
                 && actions.cardQueue.isEmpty()
                 && !actions.turnHasEnded;
+    }
+
+    /** True when the enemies of the combat died and the game resolved the remaining actions. */
+    private static boolean combatEnded() {
+        if (!inDungeon())
+            return false;
+        AbstractRoom room = AbstractDungeon.getCurrRoom();
+        GameActionManager actions = AbstractDungeon.actionManager;
+        return room instanceof MonsterRoom
+                && room.isBattleOver
+                && actions.actions.isEmpty()
+                && actions.cardQueue.isEmpty();
     }
 
     private void finish(String status, String error) {

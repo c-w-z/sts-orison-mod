@@ -64,17 +64,21 @@ The run script runs the game from a test folder outside the Steam library. Each 
 
 The script prints one line for each scenario and writes the JSON report. Exit code 0 means that no scenario failed or had an error. The game log is `$test_path/game.log`. The other parameters and the outcomes are in the `--help` text of the script.
 
-To compare with another build, for example a release tag, build it in a worktree and run the tests with its jar. Set `tag` to the tag and `build_path` to an empty folder. `-Dmaven.antrun.skip=true` keeps the build from copying the jar into the game:
+To compare two builds, for example a release and a pull request, build each one in its own worktree and run the tests with its jar. Build the test mod as in step 1 first. Set `base_ref` and `other_ref` to the two tags, commits or branches, for example `v3.4.0` and `origin/<branch>`. Set `base_path` and `other_path` to two empty folders. `-Dmaven.antrun.skip=true` keeps the builds from copying their jars into the game:
 
 ```sh
-git worktree add --detach "$build_path" "$tag"
-git -C "$build_path" submodule update --init
-mvn -q -f "$build_path/pom.xml" package "-DSteam.path=$steam_path" -Dmaven.antrun.skip=true
-node tools/gametest/run.mjs --steam "$steam_path" --work "$test_path" --orison "$build_path/target/orison.jar" --report target/gametest-tag.json
-node tools/gametest/compare.mjs target/gametest-tag.json target/gametest.json
+git worktree add --detach "$base_path" "$base_ref"
+git worktree add --detach "$other_path" "$other_ref"
+git -C "$base_path" submodule update --init
+git -C "$other_path" submodule update --init
+mvn -q -f "$base_path/pom.xml" package "-DSteam.path=$steam_path" -Dmaven.antrun.skip=true
+mvn -q -f "$other_path/pom.xml" package "-DSteam.path=$steam_path" -Dmaven.antrun.skip=true
+node tools/gametest/run.mjs --steam "$steam_path" --work "$test_path" --orison "$base_path/target/orison.jar" --report target/gametest-base.json
+node tools/gametest/run.mjs --steam "$steam_path" --work "$test_path" --orison "$other_path/target/orison.jar" --report target/gametest-other.json
+node tools/gametest/compare.mjs target/gametest-base.json target/gametest-other.json
 ```
 
-The comparison prints each scenario with a different actual result. Decide for each difference if it is a fix or a regression.
+Each run starts with empty profiles, so each build runs with its default settings. The comparison prints each scenario with a different actual result. Decide for each difference if it is a fix or a regression.
 
 ## Folders
 
