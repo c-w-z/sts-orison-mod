@@ -29,7 +29,7 @@ Orison mod has no class for the Orison, for example an Orison that a later versi
 
 Exit codes:
   0  No scenario failed or had an error.
-  1  A scenario failed or had an error, or the run did not finish.
+  1  A scenario failed or had an error, a scenario had an unknown outcome, or the run did not finish.
   2  Wrong input.
 `;
 
@@ -164,6 +164,9 @@ if (!samePath(loaded, expected)) fail(`The game loaded another Orison mod: ${res
 console.log(`Orison ${result.orisonVersion}, ${result.character}, seed ${result.seed}, ${result.encounter}`);
 const counts = { pass: 0, fail: 0, error: 0, absent: 0 };
 for (const r of result.results) {
+  if (!Object.hasOwn(counts, r.outcome)) {
+    fail(`Unknown outcome ${JSON.stringify(r.outcome)} for ${r.orison} (${r.variant}). Report: ${report}`, 1);
+  }
   counts[r.outcome]++;
   const line = `${r.outcome.toUpperCase().padEnd(6)}  ${r.orison} (${r.variant}): ${r.setup}.`;
   console.log(r.outcome === 'absent' ? line : `${line} Expected ${r.expected}, actual ${r.actual}.`);

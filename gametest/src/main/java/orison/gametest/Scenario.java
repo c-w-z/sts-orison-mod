@@ -4,6 +4,7 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.function.Consumer;
 import java.util.function.Function;
@@ -126,7 +127,8 @@ public final class Scenario {
         result.put("setup", setup);
         result.put("expected", expected);
         result.put("actual", actualValue);
-        result.put("outcome", outcome.name().toLowerCase());
+        // The run script reads the outcome. The default locale can change the letters, for example I in Turkish.
+        result.put("outcome", outcome.name().toLowerCase(Locale.ROOT));
         return result;
     }
 }

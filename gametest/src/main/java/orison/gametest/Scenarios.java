@@ -287,18 +287,24 @@ public final class Scenarios {
     private static Scenario birth(boolean adv, int prepare) {
         return new Scenario("event", "Birth", adv,
                 "Strike with the Orison and 9 Defend in the deck. End the turn without playing a card",
-                "In the opening hand: yes, after turn end: Strike in hand 2, costs " + Arrays.asList(1 - prepare, 1))
+                "In the opening hand: yes, after turn end: Strike in hand 2, costs " + Arrays.asList(1 - prepare, 1)
+                        + ", Exhaust on the copy: yes")
                 .deck(s -> deck(withOrison(s, new Strike_Red()), 9))
                 .step(s -> {
                     s.save("inHand", find(player().hand, Scenarios::hasOrison) != null);
                     endTurn();
                 })
                 .actual(s -> {
-                    List<Integer> costs = player().hand.group.stream()
-                            .filter(c -> c.cardID.equals(Strike_Red.ID))
-                            .map(c -> c.costForTurn).sorted().collect(Collectors.toList());
+                    List<AbstractCard> strikes = player().hand.group.stream()
+                            .filter(c -> c.cardID.equals(Strike_Red.ID)).collect(Collectors.toList());
+                    List<Integer> costs = strikes.stream().map(c -> c.costForTurn).sorted()
+                            .collect(Collectors.toList());
+                    // Birth makes the copy without the Orison.
+                    List<AbstractCard> copies = strikes.stream().filter(c -> !hasOrison(c))
+                            .collect(Collectors.toList());
                     return "In the opening hand: " + yesNo(s.get("inHand")) + ", after turn end: Strike in hand "
-                            + costs.size() + ", costs " + costs;
+                            + strikes.size() + ", costs " + costs + ", Exhaust on the copy: "
+                            + yesNo(!copies.isEmpty() && copies.stream().allMatch(c -> c.exhaust));
                 });
     }
 
@@ -336,7 +342,7 @@ public final class Scenarios {
         // The opening hand has 5 Defend.
         return new Scenario("event", "LexVolis", adv,
                 "Play Strike with the Orison. Then return the Strike to the hand and play it again",
-                "First play: discarded 5, added 5, each cost -" + reduction + " down to 0;"
+                "First play: discarded 5, added 5, different cards: yes, each cost -" + reduction + " down to 0;"
                         + " second play: discarded 0, added 0")
                 .step(s -> {
                     s.save("hand", uuids(player().hand));
@@ -358,6 +364,9 @@ public final class Scenarios {
         String result = "discarded " + discarded + ", added " + added.size();
         if (reduction < 0)
             return result;
+        // The cards are random. More than one card ID shows that they are not copies of one card.
+        long cardIds = added.stream().map(c -> c.cardID).distinct().count();
+        result += ", different cards: " + yesNo(cardIds > 1);
         boolean costsMatch = added.stream().allMatch(c -> {
             int base = CardLibrary.getCopy(c.cardID).cost;
             return c.costForTurn == (base > 0 ? base - Math.min(reduction, base) : base);
