@@ -10,6 +10,7 @@ import java.util.UUID;
 import java.util.function.Predicate;
 import java.util.stream.Collectors;
 
+import com.megacrit.cardcrawl.actions.common.DiscardSpecificCardAction;
 import com.megacrit.cardcrawl.actions.utility.NewQueueCardAction;
 import com.megacrit.cardcrawl.cards.AbstractCard;
 import com.megacrit.cardcrawl.cards.CardGroup;
@@ -36,7 +37,8 @@ import orison.core.abstracts.AbstractOrison;
 
 /**
  * The scenarios that GameTest plays, in order. The expected results use the default values of v3.4.0, which the
- * Classic preset keeps. Forging has its own scenarios, because its effect opens a card selection screen.
+ * Classic preset keeps. Each scenario checks each effect in the English description of its Orison. The scenarios do
+ * not check Forging, because its effect opens a card selection screen.
  */
 public final class Scenarios {
 
@@ -241,7 +243,7 @@ public final class Scenarios {
         return new Scenario("common", "Mirror", adv,
                 "Strike with the Orison and 9 Defend in the deck. Look at the cards at combat start",
                 "Strike copies " + signed(copies) + " without the Orison, in the draw pile or the hand " + copies
-                        + ", Retain on the original: yes")
+                        + ", Retain on the original: yes, Retain on each copy: yes")
                 .deck(s -> deck(withOrison(s, new Strike_Red()), 9))
                 .step(s -> {
                 })
@@ -262,49 +264,75 @@ public final class Scenarios {
                     return "Strike copies " + signed(copyCards.size())
                             + (copyHasOrison ? " with the Orison" : " without the Orison")
                             + ", in the draw pile or the hand " + drawPileOrHand
-                            + ", Retain on the original: " + yesNo(original != null && original.selfRetain);
+                            + ", Retain on the original: " + yesNo(original != null && original.selfRetain)
+                            + ", Retain on each copy: "
+                            + yesNo(!copyCards.isEmpty() && copyCards.stream().allMatch(c -> c.selfRetain));
                 });
     }
 
     private static Scenario prepare(boolean adv, int reduction) {
         // A deck of 5 cards puts all cards into the opening hand.
         return new Scenario("common", "Prepare", adv,
-                "Bash with the Orison and 4 Defend in the deck. End the turn without playing a card",
-                "Bash retained: yes, cost 2 -> " + (2 - reduction))
+                "Bash with the Orison and 4 Defend in the deck. End the turn without playing a card. Play the Bash."
+                        + " Then return it to the hand and discard it",
+                "After turn end: Bash retained: yes, cost 2 -> " + (2 - reduction) + "; after the play: cost 2;"
+                        + " after the discard: cost " + (2 - reduction))
                 .deck(s -> deck(withOrison(s, new Bash()), 4))
                 .step(s -> {
                     AbstractCard card = find(player().hand, Scenarios::hasOrison);
-                    s.save("cost", card == null ? -99 : card.costForTurn);
+                    s.save("cost", cost(card));
                     endTurn();
                 })
-                .actual(s -> {
+                .step(s -> {
                     AbstractCard card = find(player().hand, Scenarios::hasOrison);
-                    return "Bash retained: " + yesNo(card != null) + ", cost " + s.getInt("cost") + " -> "
-                            + (card == null ? "none" : String.valueOf(card.costForTurn));
-                });
+                    s.save("turnEnd", "Bash retained: " + yesNo(card != null) + ", cost " + s.get("cost") + " -> "
+                            + cost(card));
+                    if (card != null)
+                        queue(card);
+                })
+                .step(s -> {
+                    // The cost change lasts until the card is played.
+                    AbstractCard card = find(player().discardPile, Scenarios::hasOrison);
+                    s.save("played", cost(card));
+                    if (card != null) {
+                        player().discardPile.removeCard(card);
+                        player().hand.addToTop(card);
+                        AbstractDungeon.actionManager.addToBottom(new DiscardSpecificCardAction(card));
+                    }
+                })
+                .actual(s -> "After turn end: " + s.get("turnEnd") + "; after the play: cost " + s.get("played")
+                        + "; after the discard: cost " + cost(find(player().discardPile, Scenarios::hasOrison)));
     }
 
     private static Scenario birth(boolean adv, int prepare) {
+        // Turn 2 shows the Retain and the Prepare of the copy from turn 1.
         return new Scenario("event", "Birth", adv,
-                "Strike with the Orison and 9 Defend in the deck. End the turn without playing a card",
-                "In the opening hand: yes, after turn end: Strike in hand 2, costs " + Arrays.asList(1 - prepare, 1)
-                        + ", Exhaust on the copy: yes")
+                "Strike with the Orison and 9 Defend in the deck. End 2 turns without playing a card",
+                "In the opening hand: yes; after turn 1 end: original in hand: yes, original cost " + (1 - prepare)
+                        + ", copies 1, copy cost 1, Exhaust on the copy: yes; after turn 2 end: copy in hand: yes,"
+                        + " copy cost " + (1 - prepare))
                 .deck(s -> deck(withOrison(s, new Strike_Red()), 9))
                 .step(s -> {
                     s.save("inHand", find(player().hand, Scenarios::hasOrison) != null);
                     endTurn();
                 })
-                .actual(s -> {
-                    List<AbstractCard> strikes = player().hand.group.stream()
-                            .filter(c -> c.cardID.equals(Strike_Red.ID)).collect(Collectors.toList());
-                    List<Integer> costs = strikes.stream().map(c -> c.costForTurn).sorted()
-                            .collect(Collectors.toList());
+                .step(s -> {
+                    AbstractCard original = find(player().hand, Scenarios::hasOrison);
                     // Birth makes the copy without the Orison.
-                    List<AbstractCard> copies = strikes.stream().filter(c -> !hasOrison(c))
-                            .collect(Collectors.toList());
-                    return "In the opening hand: " + yesNo(s.get("inHand")) + ", after turn end: Strike in hand "
-                            + strikes.size() + ", costs " + costs + ", Exhaust on the copy: "
-                            + yesNo(!copies.isEmpty() && copies.stream().allMatch(c -> c.exhaust));
+                    List<AbstractCard> copies = player().hand.group.stream()
+                            .filter(c -> c.cardID.equals(Strike_Red.ID) && !hasOrison(c)).collect(Collectors.toList());
+                    AbstractCard copy = copies.isEmpty() ? null : copies.get(0);
+                    s.save("copy", copy == null ? null : copy.uuid);
+                    s.save("turn1", "original in hand: " + yesNo(original != null) + ", original cost " + cost(original)
+                            + ", copies " + copies.size() + ", copy cost " + cost(copy)
+                            + ", Exhaust on the copy: " + yesNo(copy != null && copy.exhaust));
+                    endTurn();
+                })
+                .actual(s -> {
+                    UUID id = s.get("copy");
+                    AbstractCard copy = id == null ? null : find(player().hand, c -> c.uuid.equals(id));
+                    return "In the opening hand: " + yesNo(s.get("inHand")) + "; after turn 1 end: " + s.get("turn1")
+                            + "; after turn 2 end: copy in hand: " + yesNo(copy != null) + ", copy cost " + cost(copy);
                 });
     }
 
@@ -468,6 +496,10 @@ public final class Scenarios {
 
     private static List<AbstractCard> added(CardGroup group, Set<UUID> before) {
         return group.group.stream().filter(c -> !before.contains(c.uuid)).collect(Collectors.toList());
+    }
+
+    private static String cost(AbstractCard card) {
+        return card == null ? "none" : String.valueOf(card.costForTurn);
     }
 
     private static String signed(int value) {

@@ -24,8 +24,11 @@ Options:
 Example, with steam_path set to the steamapps folder:
   node tools/gametest/run.mjs --steam "$steam_path" --work ../orison-gametest --report target/gametest.json
 
-Each scenario has one outcome: pass, fail, error (the scenario threw an exception) or absent (the
-Orison mod has no class for the Orison, for example an Orison that a later version added).
+Each scenario has one outcome: pass, fail, error (the scenario threw an exception, or its combat
+ended before its last step) or absent (the Orison mod has no class for the Orison, for example an
+Orison that a later version added).
+
+The script deletes the report file first, so a run that stops early leaves no report.
 
 Exit codes:
   0  No scenario failed or had an error.
@@ -124,6 +127,9 @@ function runGame(java, work, report, timeout) {
 }
 
 const options = parseArgs(process.argv.slice(2));
+const report = path.resolve(options.report);
+// Before any other check: compare.mjs must not read the report of an earlier run.
+fs.rmSync(report, { force: true });
 const steam = options.steam;
 const game = path.join(steam, 'common', 'SlayTheSpire');
 const workshop = path.join(steam, 'workshop', 'content', '646570');
@@ -141,12 +147,10 @@ const mods = {
 };
 
 const work = options.work;
-const report = path.resolve(options.report);
 prepareWorkFolder(work, game);
 for (const [name, source] of Object.entries(inputs)) copyIfChanged(source, path.join(work, name));
 for (const [name, source] of Object.entries(mods)) fs.copyFileSync(source, path.join(work, 'mods', name));
 fs.mkdirSync(path.dirname(report), { recursive: true });
-fs.rmSync(report, { force: true });
 
 const runError = await runGame(java, work, report, options.timeout);
 const log = path.resolve(work, 'game.log');
