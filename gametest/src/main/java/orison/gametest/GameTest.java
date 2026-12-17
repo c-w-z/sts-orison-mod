@@ -54,8 +54,11 @@ public class GameTest implements PostInitializeSubscriber, PostUpdateSubscriber 
     // A fixed seed and character give each build the same run.
     private static final long SEED = 1234567890L;
     private static final PlayerClass CHARACTER = PlayerClass.IRONCLAD;
-    // The Cultist only buffs itself on its first turn, so it does not change the state of the player.
-    private static final String ENCOUNTER = "Cultist";
+    // A Cultist only buffs itself on its first turn, so it does not change the state of the player. More than one
+    // enemy shows if an effect on all enemies reaches each enemy.
+    private static final String ENCOUNTER = "3 Cultists";
+    /** The number of enemies in ENCOUNTER. */
+    static final int ENEMY_COUNT = 3;
 
     // The game can show a state for one frame between two actions. A state counts only when it stays.
     private static final int STABLE_FRAMES = 30;

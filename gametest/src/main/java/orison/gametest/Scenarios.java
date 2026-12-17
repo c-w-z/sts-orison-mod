@@ -2,12 +2,14 @@ package orison.gametest;
 
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collections;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 import java.util.TreeSet;
 import java.util.UUID;
 import java.util.function.Predicate;
+import java.util.function.ToIntFunction;
 import java.util.stream.Collectors;
 
 import com.megacrit.cardcrawl.actions.common.DiscardSpecificCardAction;
@@ -110,17 +112,18 @@ public final class Scenarios {
 
     private static Scenario drain(boolean adv, int strength) {
         return onUse("Drain", adv, "Defend", ", then end the turn",
-                "Enemy Strength " + signed(-strength) + ", after turn end +0")
+                "Enemy Strength " + onEachEnemy(-strength) + ", after turn end " + onEachEnemy(0))
                 .step(s -> {
-                    s.save("strength", amount(enemy(), StrengthPower.POWER_ID));
+                    s.save("strength", eachEnemy(m -> amount(m, StrengthPower.POWER_ID)));
                     play(withOrison(s, new Defend_Red()));
                 })
                 .step(s -> {
-                    s.save("played", amount(enemy(), StrengthPower.POWER_ID));
+                    s.save("played", eachEnemy(m -> amount(m, StrengthPower.POWER_ID)));
                     endTurn();
                 })
-                .actual(s -> "Enemy Strength " + signed(s.getInt("played") - s.getInt("strength"))
-                        + ", after turn end " + signed(amount(enemy(), StrengthPower.POWER_ID) - s.getInt("strength")));
+                .actual(s -> "Enemy Strength " + changes(s.get("strength"), s.get("played"))
+                        + ", after turn end "
+                        + changes(s.get("strength"), eachEnemy(m -> amount(m, StrengthPower.POWER_ID))));
     }
 
     private static Scenario finesse(boolean adv, int cards) {
@@ -178,25 +181,26 @@ public final class Scenarios {
     }
 
     private static Scenario spike(boolean adv, int thorns, int damage) {
-        return onUse("Spike", adv, "Defend", "Thorns " + signed(thorns) + ", enemy HP " + signed(-damage))
+        return onUse("Spike", adv, "Defend", "Thorns " + signed(thorns) + ", enemy HP " + onEachEnemy(-damage))
                 .step(s -> {
                     s.save("thorns", amount(player(), ThornsPower.POWER_ID));
-                    s.save("hp", enemy().currentHealth);
+                    s.save("hp", eachEnemy(m -> m.currentHealth));
                     play(withOrison(s, new Defend_Red()));
                 })
                 .actual(s -> "Thorns " + signed(amount(player(), ThornsPower.POWER_ID) - s.getInt("thorns"))
-                        + ", enemy HP " + signed(enemy().currentHealth - s.getInt("hp")));
+                        + ", enemy HP " + changes(s.get("hp"), eachEnemy(m -> m.currentHealth)));
     }
 
     private static Scenario toxin(boolean adv, int poison, int damage) {
-        return onUse("Toxin", adv, "Defend", "Enemy Poison " + signed(poison) + ", enemy HP " + signed(-damage))
+        return onUse("Toxin", adv, "Defend",
+                "Enemy Poison " + onEachEnemy(poison) + ", enemy HP " + onEachEnemy(-damage))
                 .step(s -> {
-                    s.save("poison", amount(enemy(), PoisonPower.POWER_ID));
-                    s.save("hp", enemy().currentHealth);
+                    s.save("poison", eachEnemy(m -> amount(m, PoisonPower.POWER_ID)));
+                    s.save("hp", eachEnemy(m -> m.currentHealth));
                     play(withOrison(s, new Defend_Red()));
                 })
-                .actual(s -> "Enemy Poison " + signed(amount(enemy(), PoisonPower.POWER_ID) - s.getInt("poison"))
-                        + ", enemy HP " + signed(enemy().currentHealth - s.getInt("hp")));
+                .actual(s -> "Enemy Poison " + changes(s.get("poison"), eachEnemy(m -> amount(m, PoisonPower.POWER_ID)))
+                        + ", enemy HP " + changes(s.get("hp"), eachEnemy(m -> m.currentHealth)));
     }
 
     private static Scenario vulnerable(boolean adv, int turns) {
@@ -208,12 +212,12 @@ public final class Scenarios {
     }
 
     private static Scenario enemyPower(String orison, boolean adv, String power, int amount) {
-        return onUse(orison, adv, "Defend", "Enemy " + power + " " + signed(amount))
+        return onUse(orison, adv, "Defend", "Enemy " + power + " " + onEachEnemy(amount))
                 .step(s -> {
-                    s.save("power", amount(enemy(), power));
+                    s.save("power", eachEnemy(m -> amount(m, power)));
                     play(withOrison(s, new Defend_Red()));
                 })
-                .actual(s -> "Enemy " + power + " " + signed(amount(enemy(), power) - s.getInt("power")));
+                .actual(s -> "Enemy " + power + " " + changes(s.get("power"), eachEnemy(m -> amount(m, power))));
     }
 
     /* ========== Combat start and turn end ========== */
@@ -470,6 +474,24 @@ public final class Scenarios {
 
     private static AbstractMonster enemy() {
         return AbstractDungeon.getMonsters().monsters.get(0);
+    }
+
+    /** The value of each enemy, in the order of the encounter. */
+    private static List<Integer> eachEnemy(ToIntFunction<AbstractMonster> value) {
+        return AbstractDungeon.getMonsters().monsters.stream().map(value::applyAsInt).collect(Collectors.toList());
+    }
+
+    /** The change of each enemy, for example [-2, -2, -2]. */
+    private static String changes(List<Integer> before, List<Integer> after) {
+        List<String> result = new ArrayList<>();
+        for (int i = 0; i < after.size(); i++)
+            result.add(signed(after.get(i) - before.get(i)));
+        return result.toString();
+    }
+
+    /** The same change on each enemy of the encounter, in the form of {@link #changes}. */
+    private static String onEachEnemy(int change) {
+        return Collections.nCopies(GameTest.ENEMY_COUNT, signed(change)).toString();
     }
 
     private static int amount(AbstractCreature creature, String powerId) {

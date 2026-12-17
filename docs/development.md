@@ -47,7 +47,7 @@ After a pull that changes the commit of the `images` submodule, run `git submodu
 
 The gameplay tests play each scenario in `gametest/` in the game and compare the result with the expected result. Run them after a change to the behavior of an Orison. CI does not run them.
 
-Each Orison has a scenario for its normal form and one for its advanced form, in `gametest/src/main/java/orison/gametest/Scenarios.java`. A scenario checks each effect in the English description of its Orison, in `src/main/resources/orisonResources/localization/eng/UIstrings.json`. If a scenario cannot check an effect, a comment in `Scenarios.java` names the effect and gives the reason. When you add an Orison or change its description, change its scenarios in the same change.
+Each Orison except Forging has a scenario for its normal form and one for its advanced form, in `gametest/src/main/java/orison/gametest/Scenarios.java`. Forging has no scenario, because its effect opens a card selection screen. A scenario checks each effect in the English description of its Orison, in `src/main/resources/orisonResources/localization/eng/UIstrings.json`. If a scenario cannot check an effect, a comment in `Scenarios.java` names the effect and gives the reason. When you add an Orison or change its description, change its scenarios in the same change.
 
 The run script runs the game from a test folder outside the Steam library. Each run starts with empty game and mod profiles in the test folder. Your saves and settings do not change. Set `test_path` to a folder for the tests, for example `../orison-gametest`.
 
@@ -82,7 +82,7 @@ node tools/gametest/run.mjs --steam "$steam_path" --work "$test_path" --orison "
 node tools/gametest/compare.mjs target/gametest-base.json target/gametest-other.json
 ```
 
-Each run starts with empty profiles, so each build runs with its default settings. Each run deletes its report file first, so `compare.mjs` stops with exit code 2 if a run stopped before it wrote a report. The comparison prints each scenario with a different actual result. Decide for each difference if it is a fix or a regression.
+Each run starts with empty profiles, so each build runs with its default settings. Each run deletes its report file first and writes it only after it checks that the game loaded the jar of `--orison`. So `compare.mjs` stops with exit code 2 if a run stopped early or loaded another Orison mod. The comparison prints each scenario with a different actual result. Decide for each difference if it is a fix or a regression.
 
 ## Folders
 

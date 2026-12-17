@@ -16,7 +16,8 @@ Options:
                        ModTheSpire, BaseMod and StSLib. Required.
   --work <folder>      The test folder. The script creates it, or uses a folder that it created
                        before. It refuses another folder that is not empty. Required.
-  --report <file>      The JSON report that the test mod writes. Required.
+  --report <file>      The JSON report. The script writes it only after it checks that the game
+                       loaded the Orison mod of --orison. Required.
   --orison <jar>       The Orison mod to test. Default: target/orison.jar.
   --harness <jar>      The test mod. Default: gametest/target/orison-gametest.jar.
   --timeout <seconds>  Stop the game after this time. Default: 1200.
@@ -28,7 +29,8 @@ Each scenario has one outcome: pass, fail, error (the scenario threw an exceptio
 ended before its last step) or absent (the Orison mod has no class for the Orison, for example an
 Orison that a later version added).
 
-The script deletes the report file first, so a run that stops early leaves no report.
+The script deletes the report file first. A run that stops early or loads another Orison mod
+leaves no report.
 
 Exit codes:
   0  No scenario failed or had an error.
@@ -150,14 +152,16 @@ const work = options.work;
 prepareWorkFolder(work, game);
 for (const [name, source] of Object.entries(inputs)) copyIfChanged(source, path.join(work, name));
 for (const [name, source] of Object.entries(mods)) fs.copyFileSync(source, path.join(work, 'mods', name));
-fs.mkdirSync(path.dirname(report), { recursive: true });
+// The test mod writes into the test folder. The script copies the report to --report after its checks.
+const gameReport = path.resolve(work, 'report.json');
+fs.rmSync(gameReport, { force: true });
 
-const runError = await runGame(java, work, report, options.timeout);
+const runError = await runGame(java, work, gameReport, options.timeout);
 const log = path.resolve(work, 'game.log');
 if (runError) fail(`${runError} The game log is ${log}.`, 1);
-if (!fs.existsSync(report)) fail(`The game exited without a report. The game log is ${log}.`, 1);
+if (!fs.existsSync(gameReport)) fail(`The game exited without a report. The game log is ${log}.`, 1);
 
-const result = JSON.parse(fs.readFileSync(report, 'utf8'));
+const result = JSON.parse(fs.readFileSync(gameReport, 'utf8'));
 // ModTheSpire loads a Workshop copy of the Orison mod instead when the copy has a higher version.
 // Windows paths do not depend on case, and Java and Node.js can write the drive letter differently.
 const samePath = (a, b) => (process.platform === 'win32' ? a.toLowerCase() === b.toLowerCase() : a === b);
@@ -165,12 +169,16 @@ const loaded = result.orisonJar ? path.resolve(fileURLToPath(result.orisonJar)) 
 const expected = path.resolve(work, 'mods', 'orison.jar');
 if (!samePath(loaded, expected)) fail(`The game loaded another Orison mod: ${result.orisonJar}. Expected ${expected}.`, 1);
 
-console.log(`Orison ${result.orisonVersion}, ${result.character}, seed ${result.seed}, ${result.encounter}`);
 const counts = { pass: 0, fail: 0, error: 0, absent: 0 };
+const unknown = result.results.find((r) => !Object.hasOwn(counts, r.outcome));
+if (unknown) {
+  fail(`Unknown outcome ${JSON.stringify(unknown.outcome)} for ${unknown.orison} (${unknown.variant}). Report: ${gameReport}`, 1);
+}
+fs.mkdirSync(path.dirname(report), { recursive: true });
+fs.copyFileSync(gameReport, report);
+
+console.log(`Orison ${result.orisonVersion}, ${result.character}, seed ${result.seed}, ${result.encounter}`);
 for (const r of result.results) {
-  if (!Object.hasOwn(counts, r.outcome)) {
-    fail(`Unknown outcome ${JSON.stringify(r.outcome)} for ${r.orison} (${r.variant}). Report: ${report}`, 1);
-  }
   counts[r.outcome]++;
   const line = `${r.outcome.toUpperCase().padEnd(6)}  ${r.orison} (${r.variant}): ${r.setup}.`;
   console.log(r.outcome === 'absent' ? line : `${line} Expected ${r.expected}, actual ${r.actual}.`);
