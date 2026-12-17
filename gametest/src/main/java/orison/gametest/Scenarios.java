@@ -1,61 +1,534 @@
 package orison.gametest;
 
+import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collections;
+import java.util.HashSet;
 import java.util.List;
-import java.util.function.Function;
+import java.util.Set;
+import java.util.TreeSet;
+import java.util.UUID;
+import java.util.function.Predicate;
+import java.util.function.ToIntFunction;
+import java.util.stream.Collectors;
 
+import com.megacrit.cardcrawl.actions.common.DiscardSpecificCardAction;
 import com.megacrit.cardcrawl.actions.utility.NewQueueCardAction;
 import com.megacrit.cardcrawl.cards.AbstractCard;
+import com.megacrit.cardcrawl.cards.CardGroup;
+import com.megacrit.cardcrawl.cards.red.Bash;
+import com.megacrit.cardcrawl.cards.red.Defend_Red;
 import com.megacrit.cardcrawl.cards.red.Strike_Red;
 import com.megacrit.cardcrawl.characters.AbstractPlayer;
+import com.megacrit.cardcrawl.core.AbstractCreature;
 import com.megacrit.cardcrawl.dungeons.AbstractDungeon;
+import com.megacrit.cardcrawl.helpers.CardLibrary;
+import com.megacrit.cardcrawl.monsters.AbstractMonster;
+import com.megacrit.cardcrawl.powers.AbstractPower;
+import com.megacrit.cardcrawl.powers.ArtifactPower;
+import com.megacrit.cardcrawl.powers.PoisonPower;
+import com.megacrit.cardcrawl.powers.StrengthPower;
+import com.megacrit.cardcrawl.powers.ThornsPower;
+import com.megacrit.cardcrawl.powers.VulnerablePower;
+import com.megacrit.cardcrawl.powers.WeakPower;
+import com.megacrit.cardcrawl.ui.panels.EnergyPanel;
 
+import basemod.abstracts.AbstractCardModifier;
 import basemod.helpers.CardModifierManager;
 import orison.core.abstracts.AbstractOrison;
-import orison.extensions.vanilla.orisons.common.Bastion;
 
-/** The scenarios that GameTest plays, in order. */
+/**
+ * The scenarios that GameTest plays, in order. The expected results use the default values of v3.4.0, which the
+ * Classic preset keeps. Each scenario checks each effect in the English description of its Orison. The scenarios do
+ * not check Forging, because its effect opens a card selection screen.
+ */
 public final class Scenarios {
 
     private Scenarios() {
     }
 
     public static List<Scenario> all() {
-        // The values are the defaults of v3.4.0, which the Classic preset keeps.
-        return Arrays.asList(
-                onUseBlock("Bastion", false, Bastion::new, 5),
-                onUseBlock("Bastion", true, Bastion::new, 10));
+        List<Scenario> all = new ArrayList<>();
+        for (boolean adv : new boolean[] { false, true }) {
+            int x = adv ? 2 : 1;
+            all.add(bastion(adv, 5 * x));
+            all.add(burst(adv, 2 * x));
+            all.add(computation(adv, x));
+            all.add(drain(adv, x));
+            all.add(echo(adv, x, 5 * x));
+            all.add(finesse(adv, x));
+            all.add(healing(adv, x));
+            all.add(insight(adv, x));
+            all.add(might(adv, x));
+            all.add(mirror(adv, x));
+            all.add(prepare(adv, x));
+            all.add(resistance(adv, x));
+            all.add(spike(adv, 3 * x, adv ? 3 : 1));
+            all.add(toxin(adv, 3 * x, adv ? 2 : 0));
+            all.add(vulnerable(adv, x));
+            all.add(weakness(adv, x));
+            all.add(birth(adv, adv ? 1 : 0));
+            all.add(lexGenis(adv, adv ? 1 : 0));
+            all.add(lexVolis(adv, adv ? 1 : 0));
+        }
+        return all;
     }
 
-    /**
-     * Plays a Strike with the Orison. Strike gives no Block, so all Block that the player gains comes from the
-     * Orison.
-     */
-    private static Scenario onUseBlock(String name, boolean adv, Function<Boolean, AbstractOrison> newOrison,
-            int block) {
-        return new Scenario(name, adv, "Play Strike with the Orison on the first enemy", "Block +" + block) {
-            private int blockBefore;
+    /* ========== Card use ========== */
 
-            @Override
-            public void start() {
-                AbstractPlayer player = AbstractDungeon.player;
-                blockBefore = player.currentBlock;
-                playFromHand(new Strike_Red(), newOrison.apply(adv));
-            }
-
-            @Override
-            public String actual() {
-                return "Block +" + (AbstractDungeon.player.currentBlock - blockBefore);
-            }
-        };
+    private static Scenario bastion(boolean adv, int block) {
+        return onUse("Bastion", adv, "Strike", "Block " + signed(block))
+                .step(s -> {
+                    s.save("block", player().currentBlock);
+                    play(withOrison(s, new Strike_Red()));
+                })
+                .actual(s -> "Block " + signed(player().currentBlock - s.getInt("block")));
     }
 
-    /** Puts the card into the hand and queues it as if the player played it on the first enemy. */
-    private static void playFromHand(AbstractCard card, AbstractOrison orison) {
+    private static Scenario burst(boolean adv, int strength) {
+        return onUse("Burst", adv, "Defend", ", then end the turn",
+                "Strength " + signed(strength) + ", after turn end +0")
+                .step(s -> {
+                    s.save("strength", amount(player(), StrengthPower.POWER_ID));
+                    play(withOrison(s, new Defend_Red()));
+                })
+                .step(s -> {
+                    s.save("played", amount(player(), StrengthPower.POWER_ID));
+                    endTurn();
+                })
+                .actual(s -> "Strength " + signed(s.getInt("played") - s.getInt("strength"))
+                        + ", after turn end " + signed(amount(player(), StrengthPower.POWER_ID) - s.getInt("strength")));
+    }
+
+    private static Scenario computation(boolean adv, int energy) {
+        return onUse("Computation", adv, "Strike", "Energy " + signed(energy) + " after the cost")
+                .step(s -> {
+                    AbstractCard card = withOrison(s, new Strike_Red());
+                    s.save("energy", EnergyPanel.totalCount - card.costForTurn);
+                    play(card);
+                })
+                .actual(s -> "Energy " + signed(EnergyPanel.totalCount - s.getInt("energy")) + " after the cost");
+    }
+
+    private static Scenario drain(boolean adv, int strength) {
+        return onUse("Drain", adv, "Defend", ", then end the turn",
+                "Enemy Strength " + onEachEnemy(-strength) + ", after turn end " + onEachEnemy(0))
+                .step(s -> {
+                    s.save("strength", eachEnemy(m -> amount(m, StrengthPower.POWER_ID)));
+                    play(withOrison(s, new Defend_Red()));
+                })
+                .step(s -> {
+                    s.save("played", eachEnemy(m -> amount(m, StrengthPower.POWER_ID)));
+                    endTurn();
+                })
+                .actual(s -> "Enemy Strength " + changes(s.get("strength"), s.get("played"))
+                        + ", after turn end "
+                        + changes(s.get("strength"), eachEnemy(m -> amount(m, StrengthPower.POWER_ID))));
+    }
+
+    private static Scenario finesse(boolean adv, int cards) {
+        return onUse("Finesse", adv, "Defend", "Draw pile " + signed(-cards))
+                .step(s -> {
+                    s.save("draw", player().drawPile.size());
+                    play(withOrison(s, new Defend_Red()));
+                })
+                .actual(s -> "Draw pile " + signed(player().drawPile.size() - s.getInt("draw")));
+    }
+
+    private static Scenario healing(boolean adv, int hp) {
+        return onUse("Healing", adv, "Defend at 20 HP below the maximum", "HP " + signed(hp))
+                .step(s -> {
+                    player().currentHealth = player().maxHealth - 20;
+                    s.save("hp", player().currentHealth);
+                    play(withOrison(s, new Defend_Red()));
+                })
+                .actual(s -> "HP " + signed(player().currentHealth - s.getInt("hp")));
+    }
+
+    private static Scenario insight(boolean adv, int cards) {
+        Predicate<AbstractCard> isInsight = c -> c.cardID.equals(
+                com.megacrit.cardcrawl.cards.tempCards.Insight.ID);
+        return onUse("Insight", adv, "Defend", "Insight in the draw pile " + signed(cards))
+                .step(s -> {
+                    s.save("insight", count(player().drawPile, isInsight));
+                    play(withOrison(s, new Defend_Red()));
+                })
+                .actual(s -> "Insight in the draw pile " + signed(count(player().drawPile, isInsight) - s.getInt("insight")));
+    }
+
+    private static Scenario might(boolean adv, int strength) {
+        return onUse("Might", adv, "Defend", ", then end the turn",
+                "Strength " + signed(strength) + ", after turn end " + signed(strength))
+                .step(s -> {
+                    s.save("strength", amount(player(), StrengthPower.POWER_ID));
+                    play(withOrison(s, new Defend_Red()));
+                })
+                .step(s -> {
+                    s.save("played", amount(player(), StrengthPower.POWER_ID));
+                    endTurn();
+                })
+                .actual(s -> "Strength " + signed(s.getInt("played") - s.getInt("strength"))
+                        + ", after turn end " + signed(amount(player(), StrengthPower.POWER_ID) - s.getInt("strength")));
+    }
+
+    private static Scenario resistance(boolean adv, int artifact) {
+        return onUse("Resistance", adv, "Defend", "Artifact " + signed(artifact))
+                .step(s -> {
+                    s.save("artifact", amount(player(), ArtifactPower.POWER_ID));
+                    play(withOrison(s, new Defend_Red()));
+                })
+                .actual(s -> "Artifact " + signed(amount(player(), ArtifactPower.POWER_ID) - s.getInt("artifact")));
+    }
+
+    private static Scenario spike(boolean adv, int thorns, int damage) {
+        return onUse("Spike", adv, "Defend", "Thorns " + signed(thorns) + ", enemy HP " + onEachEnemy(-damage))
+                .step(s -> {
+                    s.save("thorns", amount(player(), ThornsPower.POWER_ID));
+                    s.save("hp", eachEnemy(m -> m.currentHealth));
+                    play(withOrison(s, new Defend_Red()));
+                })
+                .actual(s -> "Thorns " + signed(amount(player(), ThornsPower.POWER_ID) - s.getInt("thorns"))
+                        + ", enemy HP " + changes(s.get("hp"), eachEnemy(m -> m.currentHealth)));
+    }
+
+    private static Scenario toxin(boolean adv, int poison, int damage) {
+        return onUse("Toxin", adv, "Defend",
+                "Enemy Poison " + onEachEnemy(poison) + ", enemy HP " + onEachEnemy(-damage))
+                .step(s -> {
+                    s.save("poison", eachEnemy(m -> amount(m, PoisonPower.POWER_ID)));
+                    s.save("hp", eachEnemy(m -> m.currentHealth));
+                    play(withOrison(s, new Defend_Red()));
+                })
+                .actual(s -> "Enemy Poison " + changes(s.get("poison"), eachEnemy(m -> amount(m, PoisonPower.POWER_ID)))
+                        + ", enemy HP " + changes(s.get("hp"), eachEnemy(m -> m.currentHealth)));
+    }
+
+    private static Scenario vulnerable(boolean adv, int turns) {
+        return enemyPower("Vulnerable", adv, VulnerablePower.POWER_ID, turns);
+    }
+
+    private static Scenario weakness(boolean adv, int turns) {
+        return enemyPower("Weakness", adv, WeakPower.POWER_ID, turns);
+    }
+
+    private static Scenario enemyPower(String orison, boolean adv, String power, int amount) {
+        return onUse(orison, adv, "Defend", "Enemy " + power + " " + onEachEnemy(amount))
+                .step(s -> {
+                    s.save("power", eachEnemy(m -> amount(m, power)));
+                    play(withOrison(s, new Defend_Red()));
+                })
+                .actual(s -> "Enemy " + power + " " + changes(s.get("power"), eachEnemy(m -> amount(m, power))));
+    }
+
+    /* ========== Combat start and turn end ========== */
+
+    private static Scenario echo(boolean adv, int replays, int gold) {
+        // Each play of Strike deals 6 damage. The Cultist has no Block.
+        return new Scenario("common", "Echo", adv,
+                "Strike with the Orison and 9 Defend in the deck. Play the Strike",
+                "In the opening hand: yes, enemy HP " + signed(-6 * (1 + replays)) + ", gold " + signed(gold)
+                        + ", exhausted: yes")
+                .deck(s -> deck(withOrison(s, new Strike_Red()), 9))
+                .step(s -> {
+                    AbstractCard card = find(player().hand, Scenarios::hasOrison);
+                    s.save("inHand", card != null);
+                    s.save("hp", enemy().currentHealth);
+                    s.save("gold", player().gold);
+                    if (card != null)
+                        queue(card);
+                })
+                .actual(s -> "In the opening hand: " + yesNo(s.get("inHand"))
+                        + ", enemy HP " + signed(enemy().currentHealth - s.getInt("hp"))
+                        + ", gold " + signed(player().gold - s.getInt("gold"))
+                        + ", exhausted: " + yesNo(find(player().exhaustPile, Scenarios::hasOrison) != null));
+    }
+
+    private static Scenario mirror(boolean adv, int copies) {
+        return new Scenario("common", "Mirror", adv,
+                "Strike with the Orison and 9 Defend in the deck. Look at the cards at combat start",
+                "Strike copies " + signed(copies) + " without the Orison, in the draw pile or the hand " + copies
+                        + ", Retain on the original: yes, Retain on each copy: yes")
+                .deck(s -> deck(withOrison(s, new Strike_Red()), 9))
+                .step(s -> {
+                })
+                .actual(s -> {
+                    Predicate<AbstractCard> isStrike = c -> c.cardID.equals(Strike_Red.ID);
+                    List<AbstractCard> strikes = new ArrayList<>();
+                    for (CardGroup group : combatGroups())
+                        for (AbstractCard c : group.group)
+                            if (isStrike.test(c))
+                                strikes.add(c);
+                    AbstractCard original = strikes.stream().filter(Scenarios::hasOrison).findFirst().orElse(null);
+                    List<AbstractCard> copyCards = strikes.stream().filter(c -> c != original)
+                            .collect(Collectors.toList());
+                    boolean copyHasOrison = copyCards.stream().anyMatch(Scenarios::hasOrison);
+                    // Mirror shuffles the copies into the draw pile. The opening hand can draw some of them.
+                    long drawPileOrHand = copyCards.stream()
+                            .filter(c -> player().drawPile.contains(c) || player().hand.contains(c)).count();
+                    return "Strike copies " + signed(copyCards.size())
+                            + (copyHasOrison ? " with the Orison" : " without the Orison")
+                            + ", in the draw pile or the hand " + drawPileOrHand
+                            + ", Retain on the original: " + yesNo(original != null && original.selfRetain)
+                            + ", Retain on each copy: "
+                            + yesNo(!copyCards.isEmpty() && copyCards.stream().allMatch(c -> c.selfRetain));
+                });
+    }
+
+    private static Scenario prepare(boolean adv, int reduction) {
+        // A deck of 5 cards puts all cards into the opening hand.
+        return new Scenario("common", "Prepare", adv,
+                "Bash with the Orison and 4 Defend in the deck. End the turn without playing a card. Play the Bash."
+                        + " Then return it to the hand and discard it",
+                "After turn end: Bash retained: yes, cost 2 -> " + (2 - reduction) + "; after the play: cost 2;"
+                        + " after the discard: cost " + (2 - reduction))
+                .deck(s -> deck(withOrison(s, new Bash()), 4))
+                .step(s -> {
+                    AbstractCard card = find(player().hand, Scenarios::hasOrison);
+                    s.save("cost", cost(card));
+                    endTurn();
+                })
+                .step(s -> {
+                    AbstractCard card = find(player().hand, Scenarios::hasOrison);
+                    s.save("turnEnd", "Bash retained: " + yesNo(card != null) + ", cost " + s.get("cost") + " -> "
+                            + cost(card));
+                    if (card != null)
+                        queue(card);
+                })
+                .step(s -> {
+                    // The cost change lasts until the card is played.
+                    AbstractCard card = find(player().discardPile, Scenarios::hasOrison);
+                    s.save("played", cost(card));
+                    if (card != null) {
+                        player().discardPile.removeCard(card);
+                        player().hand.addToTop(card);
+                        AbstractDungeon.actionManager.addToBottom(new DiscardSpecificCardAction(card));
+                    }
+                })
+                .actual(s -> "After turn end: " + s.get("turnEnd") + "; after the play: cost " + s.get("played")
+                        + "; after the discard: cost " + cost(find(player().discardPile, Scenarios::hasOrison)));
+    }
+
+    private static Scenario birth(boolean adv, int prepare) {
+        // Turn 2 shows the Retain and the Prepare of the copy from turn 1.
+        return new Scenario("event", "Birth", adv,
+                "Strike with the Orison and 9 Defend in the deck. End 2 turns without playing a card",
+                "In the opening hand: yes; after turn 1 end: original in hand: yes, original cost " + (1 - prepare)
+                        + ", copies 1, copy cost 1, Exhaust on the copy: yes; after turn 2 end: copy in hand: yes,"
+                        + " copy cost " + (1 - prepare))
+                .deck(s -> deck(withOrison(s, new Strike_Red()), 9))
+                .step(s -> {
+                    s.save("inHand", find(player().hand, Scenarios::hasOrison) != null);
+                    endTurn();
+                })
+                .step(s -> {
+                    AbstractCard original = find(player().hand, Scenarios::hasOrison);
+                    // Birth makes the copy without the Orison.
+                    List<AbstractCard> copies = player().hand.group.stream()
+                            .filter(c -> c.cardID.equals(Strike_Red.ID) && !hasOrison(c)).collect(Collectors.toList());
+                    AbstractCard copy = copies.isEmpty() ? null : copies.get(0);
+                    s.save("copy", copy == null ? null : copy.uuid);
+                    s.save("turn1", "original in hand: " + yesNo(original != null) + ", original cost " + cost(original)
+                            + ", copies " + copies.size() + ", copy cost " + cost(copy)
+                            + ", Exhaust on the copy: " + yesNo(copy != null && copy.exhaust));
+                    endTurn();
+                })
+                .actual(s -> {
+                    UUID id = s.get("copy");
+                    AbstractCard copy = id == null ? null : find(player().hand, c -> c.uuid.equals(id));
+                    return "In the opening hand: " + yesNo(s.get("inHand")) + "; after turn 1 end: " + s.get("turn1")
+                            + "; after turn 2 end: copy in hand: " + yesNo(copy != null) + ", copy cost " + cost(copy);
+                });
+    }
+
+    /* ========== Use limit: once per combat ========== */
+
+    private static Scenario lexGenis(boolean adv, int reduction) {
+        // The opening hand has 5 Defend. After the play, 5 copies fill the hand to the limit of 10 cards.
+        return new Scenario("event", "LexGenis", adv,
+                "Play Strike with the Orison. Then remove the copies, return the Strike to the hand and play it again",
+                "First play: copies +5, all Strike: yes, costs [" + (1 - reduction) + "], Exhaust: yes, Ethereal: yes;"
+                        + " second play: copies +0")
+                .step(s -> {
+                    s.save("hand", uuids(player().hand));
+                    play(withOrison(s, new Strike_Red()));
+                })
+                .step(s -> {
+                    List<AbstractCard> copies = added(player().hand, s.get("hand"));
+                    s.save("first", "copies " + signed(copies.size())
+                            + ", all Strike: " + yesNo(!copies.isEmpty()
+                                    && copies.stream().allMatch(c -> c.cardID.equals(Strike_Red.ID)))
+                            + ", costs " + new TreeSet<>(copies.stream().map(c -> c.costForTurn).collect(Collectors.toList()))
+                            + ", Exhaust: " + yesNo(!copies.isEmpty() && copies.stream().allMatch(c -> c.exhaust))
+                            + ", Ethereal: " + yesNo(!copies.isEmpty() && copies.stream().allMatch(c -> c.isEthereal)));
+                    for (AbstractCard copy : copies)
+                        player().hand.removeCard(copy);
+                    AbstractCard original = takeOriginalFromDiscardPile();
+                    s.save("hand", uuids(player().hand));
+                    play(original);
+                })
+                .actual(s -> "First play: " + s.get("first") + "; second play: copies "
+                        + signed(added(player().hand, s.get("hand")).size()));
+    }
+
+    private static Scenario lexVolis(boolean adv, int reduction) {
+        // The opening hand has 5 Defend.
+        return new Scenario("event", "LexVolis", adv,
+                "Play Strike with the Orison. Then return the Strike to the hand and play it again",
+                "First play: discarded 5, added 5, different cards: yes, each cost -" + reduction + " down to 0;"
+                        + " second play: discarded 0, added 0")
+                .step(s -> {
+                    s.save("hand", uuids(player().hand));
+                    play(withOrison(s, new Strike_Red()));
+                })
+                .step(s -> {
+                    s.save("first", lexVolisPlay(s.get("hand"), reduction));
+                    AbstractCard original = takeOriginalFromDiscardPile();
+                    s.save("hand", uuids(player().hand));
+                    play(original);
+                })
+                .actual(s -> "First play: " + s.get("first") + "; second play: " + lexVolisPlay(s.get("hand"), -1));
+    }
+
+    /** Describes the cards that left the hand for the discard pile and the cards that came into the hand. */
+    private static String lexVolisPlay(Set<UUID> handBefore, int reduction) {
+        long discarded = player().discardPile.group.stream().filter(c -> handBefore.contains(c.uuid)).count();
+        List<AbstractCard> added = added(player().hand, handBefore);
+        String result = "discarded " + discarded + ", added " + added.size();
+        if (reduction < 0)
+            return result;
+        // The cards are random. More than one card ID shows that they are not copies of one card.
+        long cardIds = added.stream().map(c -> c.cardID).distinct().count();
+        result += ", different cards: " + yesNo(cardIds > 1);
+        boolean costsMatch = added.stream().allMatch(c -> {
+            int base = CardLibrary.getCopy(c.cardID).cost;
+            return c.costForTurn == (base > 0 ? base - Math.min(reduction, base) : base);
+        });
+        return result + (costsMatch ? ", each cost -" + reduction + " down to 0" : ", costs differ");
+    }
+
+    /* ========== Helpers ========== */
+
+    /** A scenario that plays a card with the Orison from the hand. */
+    private static Scenario onUse(String orison, boolean adv, String card, String expected) {
+        return onUse(orison, adv, card, "", expected);
+    }
+
+    private static Scenario onUse(String orison, boolean adv, String card, String then, String expected) {
+        return new Scenario("common", orison, adv, "Play " + card + " with the Orison" + then, expected);
+    }
+
+    /** The deck when the scenario gives no deck: 10 Defend, so the opening hand has 5 Defend. */
+    static List<AbstractCard> defaultDeck() {
+        return deck(null, 10);
+    }
+
+    private static List<AbstractCard> deck(AbstractCard card, int defends) {
+        List<AbstractCard> deck = new ArrayList<>();
+        if (card != null)
+            deck.add(card);
+        for (int i = 0; i < defends; i++)
+            deck.add(new Defend_Red());
+        return deck;
+    }
+
+    private static AbstractCard withOrison(Scenario s, AbstractCard card) {
         // An Orison constructor loads textures and strings, so the game must be running when it is called.
-        CardModifierManager.addModifier(card, orison);
-        AbstractDungeon.player.hand.addToTop(card);
-        AbstractDungeon.actionManager.addToBottom(
-                new NewQueueCardAction(card, AbstractDungeon.getMonsters().monsters.get(0)));
+        CardModifierManager.addModifier(card, s.newOrison());
+        return card;
+    }
+
+    private static boolean hasOrison(AbstractCard card) {
+        for (AbstractCardModifier m : CardModifierManager.modifiers(card))
+            if (m instanceof AbstractOrison)
+                return true;
+        return false;
+    }
+
+    /** Puts the card into the hand and plays it. */
+    private static void play(AbstractCard card) {
+        player().hand.addToTop(card);
+        queue(card);
+    }
+
+    /** Plays a card in the hand on the first enemy, as the player does. */
+    private static void queue(AbstractCard card) {
+        AbstractDungeon.actionManager.addToBottom(new NewQueueCardAction(card, enemy()));
+    }
+
+    /** Does what the End Turn button does. */
+    private static void endTurn() {
+        AbstractDungeon.overlayMenu.endTurnButton.disable(true);
+    }
+
+    private static AbstractCard takeOriginalFromDiscardPile() {
+        AbstractCard original = find(player().discardPile, Scenarios::hasOrison);
+        if (original == null)
+            throw new IllegalStateException("The card with the Orison is not in the discard pile");
+        player().discardPile.removeCard(original);
+        return original;
+    }
+
+    private static AbstractPlayer player() {
+        return AbstractDungeon.player;
+    }
+
+    private static AbstractMonster enemy() {
+        return AbstractDungeon.getMonsters().monsters.get(0);
+    }
+
+    /** The value of each enemy, in the order of the encounter. */
+    private static List<Integer> eachEnemy(ToIntFunction<AbstractMonster> value) {
+        return AbstractDungeon.getMonsters().monsters.stream().map(value::applyAsInt).collect(Collectors.toList());
+    }
+
+    /** The change of each enemy, for example [-2, -2, -2]. */
+    private static String changes(List<Integer> before, List<Integer> after) {
+        List<String> result = new ArrayList<>();
+        for (int i = 0; i < after.size(); i++)
+            result.add(signed(after.get(i) - before.get(i)));
+        return result.toString();
+    }
+
+    /** The same change on each enemy of the encounter, in the form of {@link #changes}. */
+    private static String onEachEnemy(int change) {
+        return Collections.nCopies(GameTest.ENEMY_COUNT, signed(change)).toString();
+    }
+
+    private static int amount(AbstractCreature creature, String powerId) {
+        AbstractPower power = creature.getPower(powerId);
+        return power == null ? 0 : power.amount;
+    }
+
+    private static List<CardGroup> combatGroups() {
+        AbstractPlayer p = player();
+        return Arrays.asList(p.hand, p.drawPile, p.discardPile, p.exhaustPile);
+    }
+
+    private static AbstractCard find(CardGroup group, Predicate<AbstractCard> predicate) {
+        return group.group.stream().filter(predicate).findFirst().orElse(null);
+    }
+
+    private static int count(CardGroup group, Predicate<AbstractCard> predicate) {
+        return (int) group.group.stream().filter(predicate).count();
+    }
+
+    private static Set<UUID> uuids(CardGroup group) {
+        return group.group.stream().map(c -> c.uuid).collect(Collectors.toCollection(HashSet::new));
+    }
+
+    private static List<AbstractCard> added(CardGroup group, Set<UUID> before) {
+        return group.group.stream().filter(c -> !before.contains(c.uuid)).collect(Collectors.toList());
+    }
+
+    private static String cost(AbstractCard card) {
+        return card == null ? "none" : String.valueOf(card.costForTurn);
+    }
+
+    private static String signed(int value) {
+        return value < 0 ? String.valueOf(value) : "+" + value;
+    }
+
+    private static String yesNo(Object value) {
+        return Boolean.TRUE.equals(value) ? "yes" : "no";
     }
 }

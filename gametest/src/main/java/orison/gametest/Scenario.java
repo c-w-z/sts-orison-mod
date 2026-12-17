@@ -1,42 +1,134 @@
 package orison.gametest;
 
+import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Locale;
 import java.util.Map;
+import java.util.function.Consumer;
+import java.util.function.Function;
+
+import com.megacrit.cardcrawl.cards.AbstractCard;
+
+import orison.core.abstracts.AbstractOrison;
 
 /**
- * One gameplay test. GameTest calls start() when the player can act in combat, and actual() after the game
- * resolves all actions that start() queued.
+ * One gameplay test. GameTest gives each scenario its own combat with the deck of the scenario. It runs each step
+ * when the player can act, and reads the actual result after the game resolves the actions of the last step.
  */
-public abstract class Scenario {
+public final class Scenario {
+
+    /** The values in a report that are not a comparison of results. */
+    public enum Outcome {
+        PASS, FAIL,
+        /** The tested build has no class for the Orison. */
+        ABSENT,
+        /** The scenario threw an exception. */
+        ERROR
+    }
 
     /** The simple class name of the Orison, for example "Bastion". */
     public final String orison;
+    private final String orisonClass;
     public final boolean adv;
     public final String setup;
     public final String expected;
 
-    protected Scenario(String orison, boolean adv, String setup, String expected) {
+    private Function<Scenario, List<AbstractCard>> deck = s -> Scenarios.defaultDeck();
+    private final List<Consumer<Scenario>> steps = new ArrayList<>();
+    private Function<Scenario, String> actual;
+    private final Map<String, Object> saved = new HashMap<>();
+
+    /** @param pkg the package of the Orison under orison.extensions.vanilla.orisons, for example "common". */
+    Scenario(String pkg, String orison, boolean adv, String setup, String expected) {
         this.orison = orison;
+        this.orisonClass = "orison.extensions.vanilla.orisons." + pkg + "." + orison;
         this.adv = adv;
         this.setup = setup;
         this.expected = expected;
     }
 
-    /** Sets up the state and triggers the Orison through normal gameplay. */
-    public abstract void start();
+    /** The master deck for the combat of the scenario. Without it, the deck is {@link Scenarios#defaultDeck()}. */
+    Scenario deck(Function<Scenario, List<AbstractCard>> deck) {
+        this.deck = deck;
+        return this;
+    }
 
-    /** Reads the result in the same form as expected. */
-    public abstract String actual();
+    Scenario step(Consumer<Scenario> step) {
+        steps.add(step);
+        return this;
+    }
+
+    Scenario actual(Function<Scenario, String> actual) {
+        this.actual = actual;
+        return this;
+    }
+
+    public boolean available() {
+        try {
+            Class.forName(orisonClass, false, Scenario.class.getClassLoader());
+            return true;
+        } catch (ClassNotFoundException e) {
+            return false;
+        }
+    }
+
+    /**
+     * A new instance of the Orison. The class is found by name, so the test mod also runs against builds that do
+     * not have every Orison.
+     */
+    public AbstractOrison newOrison() {
+        try {
+            return (AbstractOrison) Class.forName(orisonClass, true, Scenario.class.getClassLoader())
+                    .getConstructor(boolean.class).newInstance(adv);
+        } catch (ReflectiveOperationException e) {
+            throw new IllegalStateException("Cannot create " + orisonClass, e);
+        }
+    }
+
+    public List<AbstractCard> deck() {
+        saved.clear();
+        return deck.apply(this);
+    }
+
+    public int stepCount() {
+        return steps.size();
+    }
+
+    public void runStep(int index) {
+        steps.get(index).accept(this);
+    }
+
+    void save(String key, Object value) {
+        saved.put(key, value);
+    }
+
+    @SuppressWarnings("unchecked")
+    <T> T get(String key) {
+        if (!saved.containsKey(key))
+            throw new IllegalStateException("No saved value " + key);
+        return (T) saved.get(key);
+    }
+
+    int getInt(String key) {
+        return this.<Integer>get(key);
+    }
 
     public Map<String, Object> result() {
-        String actual = actual();
+        String value = actual.apply(this);
+        return result(expected.equals(value) ? Outcome.PASS : Outcome.FAIL, value);
+    }
+
+    public Map<String, Object> result(Outcome outcome, String actualValue) {
         Map<String, Object> result = new LinkedHashMap<>();
         result.put("orison", orison);
         result.put("variant", adv ? "advanced" : "normal");
         result.put("setup", setup);
         result.put("expected", expected);
-        result.put("actual", actual);
-        result.put("pass", expected.equals(actual));
+        result.put("actual", actualValue);
+        // The run script reads the outcome. The default locale can change the letters, for example I in Turkish.
+        result.put("outcome", outcome.name().toLowerCase(Locale.ROOT));
         return result;
     }
 }

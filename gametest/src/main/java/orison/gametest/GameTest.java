@@ -21,6 +21,8 @@ import com.evacipated.cardcrawl.modthespire.ModInfo;
 import com.evacipated.cardcrawl.modthespire.lib.SpireInitializer;
 import com.google.gson.GsonBuilder;
 import com.megacrit.cardcrawl.actions.GameActionManager;
+import com.megacrit.cardcrawl.cards.AbstractCard;
+import com.megacrit.cardcrawl.characters.AbstractPlayer;
 import com.megacrit.cardcrawl.characters.AbstractPlayer.PlayerClass;
 import com.megacrit.cardcrawl.core.CardCrawlGame;
 import com.megacrit.cardcrawl.core.CardCrawlGame.GameMode;
@@ -38,8 +40,8 @@ import basemod.interfaces.PostInitializeSubscriber;
 import basemod.interfaces.PostUpdateSubscriber;
 
 /**
- * Starts a run, enters a combat, plays each scenario of {@link Scenarios} and writes a JSON report. Then it
- * closes the game. tools/gametest/run.mjs starts the game with this mod.
+ * Starts a run, plays each scenario of {@link Scenarios} in its own combat and writes a JSON report. Then it closes
+ * the game. tools/gametest/run.mjs starts the game with this mod.
  */
 @SpireInitializer
 public class GameTest implements PostInitializeSubscriber, PostUpdateSubscriber {
@@ -52,15 +54,18 @@ public class GameTest implements PostInitializeSubscriber, PostUpdateSubscriber 
     // A fixed seed and character give each build the same run.
     private static final long SEED = 1234567890L;
     private static final PlayerClass CHARACTER = PlayerClass.IRONCLAD;
-    // The Cultist only buffs itself on its first turn, so it does not change the state of the player.
-    private static final String ENCOUNTER = "Cultist";
+    // A Cultist only buffs itself on its first turn, so it does not change the state of the player. More than one
+    // enemy shows if an effect on all enemies reaches each enemy.
+    private static final String ENCOUNTER = "3 Cultists";
+    /** The number of enemies in ENCOUNTER. */
+    static final int ENEMY_COUNT = 3;
 
     // The game can show a state for one frame between two actions. A state counts only when it stays.
     private static final int STABLE_FRAMES = 30;
-    private static final long TIME_LIMIT_NANOS = TimeUnit.MINUTES.toNanos(3);
+    private static final long TIME_LIMIT_NANOS = TimeUnit.MINUTES.toNanos(15);
 
     private enum Step {
-        START_RUN, ENTER_COMBAT, START_SCENARIO, FINISH_SCENARIO, DONE
+        START_RUN, WAIT_DUNGEON, NEXT_SCENARIO, RUN_STEP, DONE
     }
 
     private final Path reportPath;
@@ -70,6 +75,9 @@ public class GameTest implements PostInitializeSubscriber, PostUpdateSubscriber 
     private Step step = Step.START_RUN;
     private int stableFrames = 0;
     private int scenarioIndex = 0;
+    private int stepIndex = 0;
+    // The room before the combat of the current scenario. The steps wait until the game leaves it.
+    private AbstractRoom previousRoom;
 
     private GameTest(Path reportPath) {
         this.reportPath = reportPath;
@@ -88,6 +96,8 @@ public class GameTest implements PostInitializeSubscriber, PostUpdateSubscriber 
     public void receivePostInitialize() {
         // The tips of a new profile open screens that stop the combat until the player closes them.
         TipTracker.disableAllFtues();
+        // Fast mode shortens animations and fades. It does not change the results of actions.
+        Settings.FAST_MODE = true;
     }
 
     @Override
@@ -112,38 +122,72 @@ public class GameTest implements PostInitializeSubscriber, PostUpdateSubscriber 
             case START_RUN:
                 if (stable(CardCrawlGame.mode == GameMode.CHAR_SELECT && CardCrawlGame.mainMenuScreen != null)) {
                     startRun();
-                    goTo(Step.ENTER_COMBAT);
+                    goTo(Step.WAIT_DUNGEON);
                 }
                 break;
-            case ENTER_COMBAT:
-                if (stable(inDungeon() && !(AbstractDungeon.getCurrRoom() instanceof MonsterRoom))) {
-                    enterCombat();
-                    goTo(Step.START_SCENARIO);
-                }
+            case WAIT_DUNGEON:
+                if (stable(inDungeon()))
+                    goTo(Step.NEXT_SCENARIO);
                 break;
-            case START_SCENARIO:
-                if (stable(playerCanAct())) {
+            case NEXT_SCENARIO:
+                if (scenarioIndex == scenarios.size()) {
+                    finish("done", null);
+                } else if (!scenarios.get(scenarioIndex).available()) {
                     Scenario scenario = scenarios.get(scenarioIndex);
-                    logger.info("Scenario " + scenario.orison + (scenario.adv ? " (advanced)" : "") + ": " + scenario.setup);
-                    scenario.start();
-                    goTo(Step.FINISH_SCENARIO);
+                    addResult(scenario.result(Scenario.Outcome.ABSENT, "The build has no class for the Orison"));
+                } else if (stable(inDungeon())) {
+                    Scenario scenario = scenarios.get(scenarioIndex);
+                    logger.info("Scenario " + scenario.orison + (scenario.adv ? " (advanced)" : "") + ": "
+                            + scenario.setup);
+                    try {
+                        enterCombat(scenario.deck());
+                        stepIndex = 0;
+                        goTo(Step.RUN_STEP);
+                    } catch (RuntimeException | LinkageError e) {
+                        recordError(scenario, e);
+                    }
                 }
                 break;
-            case FINISH_SCENARIO:
-                if (stable(playerCanAct())) {
-                    Map<String, Object> result = scenarios.get(scenarioIndex).result();
-                    logger.info("Result: " + result);
-                    results.add(result);
-                    scenarioIndex++;
-                    if (scenarioIndex < scenarios.size())
-                        goTo(Step.START_SCENARIO);
-                    else
-                        finish("done", null);
+            case RUN_STEP: {
+                boolean inCombat = AbstractDungeon.getCurrRoom() != previousRoom;
+                boolean ended = inCombat && combatEnded();
+                // stable() counts frames for one condition, so each frame calls it once.
+                if (!stable(ended || (inCombat && playerCanAct())))
+                    break;
+                Scenario scenario = scenarios.get(scenarioIndex);
+                try {
+                    if (ended && stepIndex < scenario.stepCount()) {
+                        // A wrong result can kill the enemy. The player cannot act after that.
+                        addResult(scenario.result(Scenario.Outcome.ERROR,
+                                "The combat ended before step " + (stepIndex + 1) + " of " + scenario.stepCount()));
+                        goTo(Step.NEXT_SCENARIO);
+                    } else if (stepIndex < scenario.stepCount()) {
+                        scenario.runStep(stepIndex);
+                        stepIndex++;
+                    } else {
+                        addResult(scenario.result());
+                        goTo(Step.NEXT_SCENARIO);
+                    }
+                } catch (RuntimeException | LinkageError e) {
+                    recordError(scenario, e);
+                    goTo(Step.NEXT_SCENARIO);
                 }
                 break;
+            }
             default:
                 break;
         }
+    }
+
+    private void addResult(Map<String, Object> result) {
+        logger.info("Result: " + result);
+        results.add(result);
+        scenarioIndex++;
+    }
+
+    private void recordError(Scenario scenario, Throwable t) {
+        logger.error("Scenario " + scenario.orison + " failed", t);
+        addResult(scenario.result(Scenario.Outcome.ERROR, t.toString()));
     }
 
     private void goTo(Step next) {
@@ -189,9 +233,22 @@ public class GameTest implements PostInitializeSubscriber, PostUpdateSubscriber 
                 && AbstractDungeon.getCurrRoom() != null;
     }
 
-    /** Does what the fight command of the BaseMod console does. */
-    private static void enterCombat() {
-        AbstractDungeon.monsterList.add(0, ENCOUNTER);
+    /**
+     * Gives the player the deck and full HP, then does what the fight command of the BaseMod console does. The
+     * game resets the hand, the piles and the powers when the player enters the combat.
+     */
+    private void enterCombat(List<AbstractCard> deck) {
+        AbstractPlayer player = AbstractDungeon.player;
+        player.masterDeck.clear();
+        for (AbstractCard card : deck)
+            player.masterDeck.addToTop(card);
+        player.currentHealth = player.maxHealth;
+        // The game seeds the random numbers of a room with the floor number. The same floor gives each scenario
+        // the same enemy HP and the same shuffle, whatever scenarios come before it.
+        AbstractDungeon.floorNum = 0;
+        previousRoom = AbstractDungeon.getCurrRoom();
+        // When the player leaves a combat, the game removes the first encounter of the list.
+        AbstractDungeon.monsterList.add(previousRoom instanceof MonsterRoom ? 1 : 0, ENCOUNTER);
         MapRoomNode current = AbstractDungeon.currMapNode;
         MapRoomNode node = new MapRoomNode(current.x, current.y);
         node.room = new MonsterRoom();
@@ -207,14 +264,27 @@ public class GameTest implements PostInitializeSubscriber, PostUpdateSubscriber 
             return false;
         AbstractRoom room = AbstractDungeon.getCurrRoom();
         GameActionManager actions = AbstractDungeon.actionManager;
+        // The game ends the combat some frames after the last enemy dies, and takes no input in those frames.
         return room instanceof MonsterRoom
                 && room.phase == AbstractRoom.RoomPhase.COMBAT
-                && !room.isBattleOver
+                && !room.isBattleEnding()
                 && !AbstractDungeon.isScreenUp
                 && actions.phase == GameActionManager.Phase.WAITING_ON_USER
                 && actions.actions.isEmpty()
                 && actions.cardQueue.isEmpty()
                 && !actions.turnHasEnded;
+    }
+
+    /** True when the enemies of the combat died and the game resolved the remaining actions. */
+    private static boolean combatEnded() {
+        if (!inDungeon())
+            return false;
+        AbstractRoom room = AbstractDungeon.getCurrRoom();
+        GameActionManager actions = AbstractDungeon.actionManager;
+        return room instanceof MonsterRoom
+                && room.isBattleOver
+                && actions.actions.isEmpty()
+                && actions.cardQueue.isEmpty();
     }
 
     private void finish(String status, String error) {
