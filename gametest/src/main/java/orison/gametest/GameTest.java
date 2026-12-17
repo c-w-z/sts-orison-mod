@@ -20,6 +20,7 @@ import com.evacipated.cardcrawl.modthespire.Loader;
 import com.evacipated.cardcrawl.modthespire.ModInfo;
 import com.evacipated.cardcrawl.modthespire.lib.SpireInitializer;
 import com.google.gson.GsonBuilder;
+import com.megacrit.cardcrawl.actions.AbstractGameAction;
 import com.megacrit.cardcrawl.actions.GameActionManager;
 import com.megacrit.cardcrawl.cards.AbstractCard;
 import com.megacrit.cardcrawl.characters.AbstractPlayer;
@@ -63,6 +64,8 @@ public class GameTest implements PostInitializeSubscriber, PostUpdateSubscriber 
     // The game can show a state for one frame between two actions. A state counts only when it stays.
     private static final int STABLE_FRAMES = 30;
     private static final long TIME_LIMIT_NANOS = TimeUnit.MINUTES.toNanos(15);
+    // A step waits at most this long for its state, for example when a screen does not close.
+    private static final long STEP_LIMIT_NANOS = TimeUnit.SECONDS.toNanos(30);
 
     private enum Step {
         START_RUN, WAIT_DUNGEON, NEXT_SCENARIO, RUN_STEP, DONE
@@ -76,6 +79,7 @@ public class GameTest implements PostInitializeSubscriber, PostUpdateSubscriber 
     private int stableFrames = 0;
     private int scenarioIndex = 0;
     private int stepIndex = 0;
+    private long stepDeadline;
     // The room before the combat of the current scenario. The steps wait until the game leaves it.
     private AbstractRoom previousRoom;
 
@@ -90,6 +94,7 @@ public class GameTest implements PostInitializeSubscriber, PostUpdateSubscriber 
             return;
         }
         BaseMod.subscribe(new GameTest(Paths.get(report)));
+        Mouse.enable();
     }
 
     @Override
@@ -149,21 +154,29 @@ public class GameTest implements PostInitializeSubscriber, PostUpdateSubscriber 
                 }
                 break;
             case RUN_STEP: {
+                Scenario scenario = scenarios.get(scenarioIndex);
+                boolean last = stepIndex == scenario.stepCount();
+                // The result waits until the player can act, so a screen that stays open is not a result.
+                Scenario.Wait wait = last ? Scenario.Wait.PLAYER : scenario.waitOf(stepIndex);
                 boolean inCombat = AbstractDungeon.getCurrRoom() != previousRoom;
                 boolean ended = inCombat && combatEnded();
+                boolean ready = inCombat && Mouse.idle() && (wait == Scenario.Wait.GRID ? gridOpen() : playerCanAct());
                 // stable() counts frames for one condition, so each frame calls it once.
-                if (!stable(ended || (inCombat && playerCanAct())))
+                if (!stable(ended || ready)) {
+                    if (System.nanoTime() > stepDeadline)
+                        stopStuckScenario(scenario, last, wait);
                     break;
-                Scenario scenario = scenarios.get(scenarioIndex);
+                }
                 try {
-                    if (ended && stepIndex < scenario.stepCount()) {
+                    if (ended && !last) {
                         // A wrong result can kill the enemy. The player cannot act after that.
                         addResult(scenario.result(Scenario.Outcome.ERROR,
                                 "The combat ended before step " + (stepIndex + 1) + " of " + scenario.stepCount()));
                         goTo(Step.NEXT_SCENARIO);
-                    } else if (stepIndex < scenario.stepCount()) {
+                    } else if (!last) {
                         scenario.runStep(stepIndex);
                         stepIndex++;
+                        stepDeadline = System.nanoTime() + STEP_LIMIT_NANOS;
                     } else {
                         addResult(scenario.result());
                         goTo(Step.NEXT_SCENARIO);
@@ -177,6 +190,21 @@ public class GameTest implements PostInitializeSubscriber, PostUpdateSubscriber 
             default:
                 break;
         }
+    }
+
+    /** Records an error for a scenario whose next state did not come, and closes the open screen for the next one. */
+    private void stopStuckScenario(Scenario scenario, boolean last, Scenario.Wait wait) {
+        String waitedFor = wait == Scenario.Wait.GRID ? "a card selection screen" : "the player";
+        String what = last ? "the result" : "step " + (stepIndex + 1) + " of " + scenario.stepCount();
+        AbstractGameAction action = AbstractDungeon.actionManager.currentAction;
+        // The report compares results between builds, so the text has no object addresses.
+        addResult(scenario.result(Scenario.Outcome.ERROR, "The game did not get to " + what + " in "
+                + TimeUnit.NANOSECONDS.toSeconds(STEP_LIMIT_NANOS) + " s: it waited for " + waitedFor
+                + ". Open screen: " + AbstractDungeon.screen + ", current action: "
+                + (action == null ? "none" : action.getClass().getSimpleName())));
+        if (AbstractDungeon.isScreenUp)
+            AbstractDungeon.closeCurrentScreen();
+        goTo(Step.NEXT_SCENARIO);
     }
 
     private void addResult(Map<String, Object> result) {
@@ -194,6 +222,8 @@ public class GameTest implements PostInitializeSubscriber, PostUpdateSubscriber 
         // The log shows the last step when a run stops.
         logger.info("Step " + step + " -> " + next);
         step = next;
+        stableFrames = 0;
+        stepDeadline = System.nanoTime() + STEP_LIMIT_NANOS;
     }
 
     private boolean stable(boolean condition) {
@@ -273,6 +303,14 @@ public class GameTest implements PostInitializeSubscriber, PostUpdateSubscriber 
                 && actions.actions.isEmpty()
                 && actions.cardQueue.isEmpty()
                 && !actions.turnHasEnded;
+    }
+
+    /** True when a card selection screen in a grid is open in combat, for example the screen of Forging. */
+    private static boolean gridOpen() {
+        return inDungeon()
+                && AbstractDungeon.getCurrRoom() instanceof MonsterRoom
+                && AbstractDungeon.isScreenUp
+                && AbstractDungeon.screen == AbstractDungeon.CurrentScreen.GRID;
     }
 
     /** True when the enemies of the combat died and the game resolved the remaining actions. */

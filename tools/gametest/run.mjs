@@ -25,9 +25,10 @@ Options:
 Example, with steam_path set to the steamapps folder:
   node tools/gametest/run.mjs --steam "$steam_path" --work ../orison-gametest --report target/gametest.json
 
-Each scenario has one outcome: pass, fail, error (the scenario threw an exception, or its combat
-ended before its last step) or absent (the Orison mod has no class for the Orison, for example an
-Orison that a later version added).
+Each scenario has one outcome: pass, fail, error (the scenario threw an exception, its combat
+ended before its last step, or the game did not get to its next step in 30 s, for example because a
+screen stayed open) or absent (the Orison mod has no class for the Orison, for example an Orison
+that a later version added).
 
 The script deletes the report file first. A run that stops early or loads another Orison mod
 leaves no report.

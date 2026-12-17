@@ -15,16 +15,25 @@ import orison.core.abstracts.AbstractOrison;
 
 /**
  * One gameplay test. GameTest gives each scenario its own combat with the deck of the scenario. It runs each step
- * when the player can act, and reads the actual result after the game resolves the actions of the last step.
+ * when the player can act, or when a card selection screen is open for a step of {@link #onGrid}. It reads the
+ * actual result when the player can act after the last step. A screen that stays open makes the scenario an error.
  */
 public final class Scenario {
+
+    /** The state of the game that a step waits for. */
+    public enum Wait {
+        /** The player can play a card. */
+        PLAYER,
+        /** A card selection screen in a grid is open, for example the screen of Forging. */
+        GRID
+    }
 
     /** The values in a report that are not a comparison of results. */
     public enum Outcome {
         PASS, FAIL,
         /** The tested build has no class for the Orison. */
         ABSENT,
-        /** The scenario threw an exception. */
+        /** The scenario threw an exception, or the game did not get to its next step. */
         ERROR
     }
 
@@ -37,6 +46,7 @@ public final class Scenario {
 
     private Function<Scenario, List<AbstractCard>> deck = s -> Scenarios.defaultDeck();
     private final List<Consumer<Scenario>> steps = new ArrayList<>();
+    private final List<Wait> waits = new ArrayList<>();
     private Function<Scenario, String> actual;
     private final Map<String, Object> saved = new HashMap<>();
 
@@ -57,6 +67,14 @@ public final class Scenario {
 
     Scenario step(Consumer<Scenario> step) {
         steps.add(step);
+        waits.add(Wait.PLAYER);
+        return this;
+    }
+
+    /** A step that runs when a card selection screen in a grid is open. */
+    Scenario onGrid(Consumer<Scenario> step) {
+        steps.add(step);
+        waits.add(Wait.GRID);
         return this;
     }
 
@@ -94,6 +112,10 @@ public final class Scenario {
 
     public int stepCount() {
         return steps.size();
+    }
+
+    public Wait waitOf(int index) {
+        return waits.get(index);
     }
 
     public void runStep(int index) {
