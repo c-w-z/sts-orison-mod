@@ -7,6 +7,7 @@ pull request. It prints each scenario whose actual result or outcome differs, an
 that only one report has. A person decides if a difference is a fix or a regression.
 
 A scenario is the same in both reports when the Orison, the variant and the setup are the same.
+Both reports must have the same suite.
 
 Example:
   node tools/gametest/compare.mjs target/gametest-v3.4.0.json target/gametest.json
@@ -46,6 +47,8 @@ function load(file) {
 
 const base = load(args[0]);
 const other = load(args[1]);
+if (base.report.suite !== other.report.suite)
+  fail(`The reports have different suites: ${base.report.suite} and ${other.report.suite}.`);
 console.log(`Base:  Orison ${base.report.orisonVersion} (${args[0]})`);
 console.log(`Other: Orison ${other.report.orisonVersion} (${args[1]})`);
 

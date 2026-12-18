@@ -42,6 +42,7 @@ import com.megacrit.cardcrawl.ui.panels.EnergyPanel;
 import basemod.abstracts.AbstractCardModifier;
 import basemod.helpers.CardModifierManager;
 import orison.core.abstracts.AbstractOrison;
+import orison.core.abstracts.AbstractOrison.UseType;
 
 /**
  * The scenarios that GameTest plays, in order. The expected results use the default values of v3.4.0, which the
@@ -52,7 +53,20 @@ public final class Scenarios {
     private Scenarios() {
     }
 
-    public static List<Scenario> all() {
+    /** The scenarios of a suite of the run script: "classic" or "custom". */
+    public static List<Scenario> suite(String name) {
+        switch (name) {
+            case "classic":
+                return classic();
+            case "custom":
+                return custom();
+            default:
+                throw new IllegalArgumentException("No suite " + name);
+        }
+    }
+
+    /** The scenarios with the default settings of the build. */
+    private static List<Scenario> classic() {
         List<Scenario> all = new ArrayList<>();
         for (boolean adv : new boolean[] { false, true }) {
             int x = adv ? 2 : 1;
@@ -73,10 +87,60 @@ public final class Scenarios {
             all.add(toxin(adv, 3 * x, adv ? 2 : 0));
             all.add(vulnerable(adv, x));
             all.add(weakness(adv, x));
-            all.add(birth(adv, adv ? 1 : 0));
+            all.add(birth(adv, 1, adv ? 1 : 0));
             all.add(lexGenis(adv, adv ? 1 : 0));
             all.add(lexVolis(adv, adv ? 1 : 0));
         }
+        return all;
+    }
+
+    /**
+     * The scenarios with custom settings. Each scenario saves the settings of its Orison, then plays as in classic().
+     * Each value differs from the defaults of both forms where its range allows it, so a value that the game does
+     * not read fails. The custom values of the two forms differ, so a form that reads the values of the other form
+     * fails.
+     */
+    private static List<Scenario> custom() {
+        List<Scenario> all = new ArrayList<>();
+        for (boolean adv : new boolean[] { false, true }) {
+            all.add(bastion(adv, adv ? 13 : 7).values(adv ? 13 : 7).useLimit(UseType.INFINITE, 1));
+            all.add(burst(adv, adv ? 5 : 3).values(adv ? 5 : 3));
+            all.add(computation(adv, adv ? 4 : 3).values(adv ? 4 : 3));
+            all.add(drain(adv, adv ? 4 : 3).values(adv ? 4 : 3));
+            // 4 cards of the draw pile can be upgraded: more than the normal form upgrades, as many as the advanced
+            // form upgrades.
+            all.add((adv
+                    ? forging(adv, "Strike+, Bash, Anger, Cleave, Iron Wave", "Wound", picks(), null,
+                            sorted("Bash (draw)", "Anger (draw)", "Cleave (draw)", "Iron Wave (draw)"))
+                    : forging(adv, "Strike+, Bash, Anger, Cleave, Iron Wave", "Wound",
+                            picks("Anger", "Cleave", "Iron Wave"),
+                            sorted("Bash (draw)", "Anger (draw)", "Cleave (draw)", "Iron Wave (draw)"),
+                            sorted("Anger (draw)", "Cleave (draw)", "Iron Wave (draw)")))
+                    .values(adv ? 4 : 3));
+            all.add(echo(adv, adv ? 4 : 3, adv ? 12 : 7).values(adv ? 4 : 3, adv ? 12 : 7));
+            all.add(finesse(adv, adv ? 4 : 3).values(adv ? 4 : 3));
+            all.add(healing(adv, adv ? 4 : 3).values(adv ? 4 : 3));
+            all.add(insight(adv, adv ? 4 : 3).values(adv ? 4 : 3));
+            all.add(might(adv, adv ? 4 : 3).values(adv ? 4 : 3));
+            all.add(mirror(adv, adv ? 4 : 3).values(adv ? 4 : 3));
+            // Bash costs 2, so a reduction of 3 or more shows as 2. The forms swap their defaults.
+            all.add(prepare(adv, adv ? 1 : 2).values(adv ? 1 : 2));
+            all.add(resistance(adv, adv ? 4 : 3).values(adv ? 4 : 3));
+            // Spike deals the percent of the Thorns, rounded: 50 % of 4 and 75 % of 8.
+            all.add(spike(adv, adv ? 8 : 4, adv ? 6 : 2).values(adv ? 8 : 4, adv ? 75 : 50));
+            // Toxin deals the percent of the Poison, rounded: 50 % of 4 and 30 % of 10.
+            all.add(toxin(adv, adv ? 10 : 4, adv ? 3 : 2).values(adv ? 10 : 4, adv ? 30 : 50));
+            all.add(vulnerable(adv, adv ? 4 : 3).values(adv ? 4 : 3));
+            all.add(weakness(adv, adv ? 4 : 3).values(adv ? 4 : 3));
+            // Strike costs 1, so the reductions of Birth, Lex Genis and Lex Volis can only be 0 or 1. The forms swap
+            // their defaults.
+            all.add(birth(adv, adv ? 3 : 2, adv ? 0 : 1).values(adv ? 3 : 2, adv ? 0 : 1));
+            all.add(lexGenis(adv, adv ? 0 : 1).values(adv ? 0 : 1));
+            all.add(lexVolis(adv, adv ? 0 : 1).values(adv ? 0 : 1));
+        }
+        all.add(useLimitPerTurn());
+        all.add(useLimitPerCombat());
+        all.add(useLimitZero());
         return all;
     }
 
@@ -445,13 +509,13 @@ public final class Scenarios {
                         + "; after the discard: cost " + cost(find(player().discardPile, Scenarios::hasOrison)));
     }
 
-    private static Scenario birth(boolean adv, int prepare) {
-        // Turn 2 shows the Retain and the Prepare of the copy from turn 1.
+    private static Scenario birth(boolean adv, int copyCount, int prepare) {
+        // Turn 2 shows the Retain and the Prepare of the first copy from turn 1.
         return new Scenario("event", "Birth", adv,
                 "Strike with the Orison and 9 Defend in the deck. End 2 turns without playing a card",
                 "In the opening hand: yes; after turn 1 end: original in hand: yes, original cost " + (1 - prepare)
-                        + ", copies 1, copy cost 1, Exhaust on the copy: yes; after turn 2 end: copy in hand: yes,"
-                        + " copy cost " + (1 - prepare))
+                        + ", copies " + copyCount + ", copy cost 1, Exhaust on the copy: yes; after turn 2 end: copy in"
+                        + " hand: yes, copy cost " + (1 - prepare))
                 .deck(s -> deck(withOrison(s, new Strike_Red()), 9))
                 .step(s -> {
                     s.save("inHand", find(player().hand, Scenarios::hasOrison) != null);
@@ -475,6 +539,66 @@ public final class Scenarios {
                     return "In the opening hand: " + yesNo(s.get("inHand")) + "; after turn 1 end: " + s.get("turn1")
                             + "; after turn 2 end: copy in hand: " + yesNo(copy != null) + ", copy cost " + cost(copy);
                 });
+    }
+
+    /* ========== Custom use type and use limit ========== */
+
+    /**
+     * Bastion with use type FINITE_TURN and use limit 2. Strike costs 1, so the 3 energy of a turn play it 3 times.
+     * The use count belongs to the Orison of the card, so the scenario plays the same card each time.
+     */
+    private static Scenario useLimitPerTurn() {
+        return useLimit(false, UseType.FINITE_TURN, 2, 7, 3, "Block +7, +7, +0; next turn: Block +7");
+    }
+
+    private static Scenario useLimitPerCombat() {
+        return useLimit(true, UseType.FINITE_BATTLE, 1, 13, 2, "Block +13, +0; next turn: Block +0");
+    }
+
+    /** A use limit of 0 disables the Orison. */
+    private static Scenario useLimitZero() {
+        return useLimit(false, UseType.INFINITE, 0, 7, 1, "Block +0; next turn: Block +0");
+    }
+
+    /**
+     * Plays Strike with Bastion a number of times, ends the turn and plays it once more.
+     *
+     * @param block the custom value of Bastion
+     */
+    private static Scenario useLimit(boolean adv, UseType type, int limit, int block, int plays, String expected) {
+        Scenario scenario = new Scenario("common", "Bastion", adv,
+                "Play Strike with the Orison " + plays + (plays == 1 ? " time" : " times")
+                        + ", return it to the hand after each play, end the turn and play it once more",
+                expected)
+                .step(s -> {
+                    s.save("blocks", new ArrayList<String>());
+                    s.save("block", player().currentBlock);
+                    play(withOrison(s, new Strike_Red()));
+                });
+        for (int i = 1; i < plays; i++)
+            scenario.step(s -> {
+                addBlock(s);
+                s.save("block", player().currentBlock);
+                play(takeOriginalFromDiscardPile());
+            });
+        return scenario
+                .step(s -> {
+                    addBlock(s);
+                    endTurn();
+                })
+                .step(s -> {
+                    s.save("block", player().currentBlock);
+                    play(takeOriginalFromDiscardPile());
+                })
+                .actual(s -> "Block " + String.join(", ", s.<List<String>>get("blocks")) + "; next turn: Block "
+                        + signed(player().currentBlock - s.getInt("block")))
+                .values(block)
+                .useLimit(type, limit);
+    }
+
+    /** Adds the Block that the last play gave to the list "blocks". */
+    private static void addBlock(Scenario s) {
+        s.<List<String>>get("blocks").add(signed(player().currentBlock - s.getInt("block")));
     }
 
     /* ========== Use limit: once per combat ========== */

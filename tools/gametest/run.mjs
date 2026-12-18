@@ -20,6 +20,9 @@ Options:
                        loaded the Orison mod of --orison. Required.
   --orison <jar>       The Orison mod to test. Default: target/orison.jar.
   --harness <jar>      The test mod. Default: gametest/target/orison-gametest.jar.
+  --suite <name>       classic: each Orison with the default settings of the build. custom: each
+                       Orison with custom values, use types and use limits that the scenarios
+                       save as the settings screen does. Default: classic.
   --timeout <seconds>  Stop the game after this time. Default: 1200.
 
 Example, with steam_path set to the steamapps folder:
@@ -55,8 +58,13 @@ function parseArgs(argv) {
     process.stdout.write(HELP);
     process.exit(0);
   }
-  const options = { orison: 'target/orison.jar', harness: 'gametest/target/orison-gametest.jar', timeout: '1200' };
-  const names = new Set(['steam', 'work', 'report', 'orison', 'harness', 'timeout']);
+  const options = {
+    orison: 'target/orison.jar',
+    harness: 'gametest/target/orison-gametest.jar',
+    suite: 'classic',
+    timeout: '1200',
+  };
+  const names = new Set(['steam', 'work', 'report', 'orison', 'harness', 'suite', 'timeout']);
   for (let i = 0; i < argv.length; i += 2) {
     const name = argv[i].replace(/^--/, '');
     if (!argv[i].startsWith('--') || !names.has(name) || argv[i + 1] === undefined)
@@ -67,6 +75,7 @@ function parseArgs(argv) {
     if (!options[name]) fail(`--${name} is required. Run the script with --help.`, 2);
   const timeout = Number(options.timeout);
   if (!Number.isInteger(timeout) || timeout <= 0) fail('--timeout must be a positive integer.', 2);
+  if (!['classic', 'custom'].includes(options.suite)) fail('--suite must be classic or custom.', 2);
   return { ...options, timeout };
 }
 
@@ -105,12 +114,17 @@ function copyIfChanged(source, target) {
 // After a crash, ModTheSpire shows the error in a window and does not exit.
 const CRASH_LINE = 'Game crashed.';
 
-function runGame(java, work, report, timeout) {
+function runGame(java, work, report, suite, timeout) {
   const logPath = path.join(work, 'game.log');
   const log = fs.openSync(logPath, 'w');
   const child = spawn(java, ['-jar', 'ModTheSpire.jar', '--skip-launcher', '--skip-intro', '--mods', MOD_IDS], {
     cwd: work,
-    env: { ...process.env, LOCALAPPDATA: path.resolve(work, 'localappdata'), ORISON_GAMETEST_REPORT: report },
+    env: {
+      ...process.env,
+      LOCALAPPDATA: path.resolve(work, 'localappdata'),
+      ORISON_GAMETEST_REPORT: report,
+      ORISON_GAMETEST_SUITE: suite,
+    },
     stdio: ['ignore', log, log],
   });
   return new Promise((resolve) => {
@@ -157,7 +171,7 @@ for (const [name, source] of Object.entries(mods)) fs.copyFileSync(source, path.
 const gameReport = path.resolve(work, 'report.json');
 fs.rmSync(gameReport, { force: true });
 
-const runError = await runGame(java, work, gameReport, options.timeout);
+const runError = await runGame(java, work, gameReport, options.suite, options.timeout);
 const log = path.resolve(work, 'game.log');
 if (runError) fail(`${runError} The game log is ${log}.`, 1);
 if (!fs.existsSync(gameReport)) fail(`The game exited without a report. The game log is ${log}.`, 1);
@@ -169,6 +183,8 @@ const samePath = (a, b) => (process.platform === 'win32' ? a.toLowerCase() === b
 const loaded = result.orisonJar ? path.resolve(fileURLToPath(result.orisonJar)) : '';
 const expected = path.resolve(work, 'mods', 'orison.jar');
 if (!samePath(loaded, expected)) fail(`The game loaded another Orison mod: ${result.orisonJar}. Expected ${expected}.`, 1);
+// A test mod from before the suites plays the classic suite and writes no suite.
+if (result.suite !== options.suite) fail(`The test mod played the suite ${result.suite}, not ${options.suite}.`, 1);
 
 const counts = { pass: 0, fail: 0, error: 0, absent: 0 };
 const unknown = result.results.find((r) => !Object.hasOwn(counts, r.outcome));
@@ -178,7 +194,9 @@ if (unknown) {
 fs.mkdirSync(path.dirname(report), { recursive: true });
 fs.copyFileSync(gameReport, report);
 
-console.log(`Orison ${result.orisonVersion}, ${result.character}, seed ${result.seed}, ${result.encounter}`);
+console.log(
+  `Orison ${result.orisonVersion}, suite ${result.suite}, ${result.character}, seed ${result.seed}, ${result.encounter}`,
+);
 for (const r of result.results) {
   counts[r.outcome]++;
   const line = `${r.outcome.toUpperCase().padEnd(6)}  ${r.orison} (${r.variant}): ${r.setup}.`;

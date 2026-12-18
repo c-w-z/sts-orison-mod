@@ -1,6 +1,7 @@
 package orison.gametest;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -12,6 +13,7 @@ import java.util.function.Function;
 import com.megacrit.cardcrawl.cards.AbstractCard;
 
 import orison.core.abstracts.AbstractOrison;
+import orison.core.abstracts.AbstractOrison.UseType;
 
 /**
  * One gameplay test. GameTest gives each scenario its own combat with the deck of the scenario. It runs each step
@@ -41,8 +43,12 @@ public final class Scenario {
     public final String orison;
     private final String orisonClass;
     public final boolean adv;
-    public final String setup;
+    private String setup;
     public final String expected;
+    // Custom settings that the scenario saves before its deck. Null when the scenario keeps the setting.
+    private List<Integer> values;
+    private UseType useType;
+    private int useLimit;
 
     private Function<Scenario, List<AbstractCard>> deck = s -> Scenarios.defaultDeck();
     private final List<Consumer<Scenario>> steps = new ArrayList<>();
@@ -59,6 +65,29 @@ public final class Scenario {
         this.adv = adv;
         this.setup = setup;
         this.expected = expected;
+    }
+
+    /** The setup, with the custom settings first. */
+    public String setup() {
+        return setup;
+    }
+
+    /**
+     * Custom values of the Orison, in the order of the settings screen. The scenario saves them before its deck,
+     * through the method that the settings screen calls.
+     */
+    Scenario values(Integer... customValues) {
+        values = Arrays.asList(customValues);
+        setup = "Values " + values + ". " + setup;
+        return this;
+    }
+
+    /** A custom use type and use limit of the Orison. The scenario saves them as {@link #values} does. */
+    Scenario useLimit(UseType type, int limit) {
+        useType = type;
+        useLimit = limit;
+        setup = "Use type " + type + ", use limit " + limit + ". " + setup;
+        return this;
     }
 
     /** The master deck for the combat of the scenario. Without it, the deck is {@link Scenarios#defaultDeck()}. */
@@ -107,9 +136,24 @@ public final class Scenario {
         }
     }
 
+    /** Saves the custom settings, then makes the deck. An Orison reads some values when a card gets it. */
     public List<AbstractCard> deck() {
         saved.clear();
         observed.clear();
+        if (values != null || useType != null) {
+            AbstractOrison settings = newOrison();
+            if (values != null) {
+                if (settings.getValueCount() != values.size())
+                    throw new IllegalStateException(
+                            "The Orison has " + settings.getValueCount() + " values, the scenario sets " + values.size());
+                for (int i = 0; i < values.size(); i++)
+                    settings.saveValue(i, values.get(i));
+            }
+            if (useType != null) {
+                settings.saveUseType(useType);
+                settings.saveUseLimit(useLimit);
+            }
+        }
         return deck.apply(this);
     }
 
@@ -155,7 +199,7 @@ public final class Scenario {
         Map<String, Object> result = new LinkedHashMap<>();
         result.put("orison", orison);
         result.put("variant", adv ? "advanced" : "normal");
-        result.put("setup", setup);
+        result.put("setup", setup());
         result.put("expected", expected);
         StringBuilder actualText = new StringBuilder(actualValue);
         if (outcome == Outcome.ERROR)
