@@ -47,7 +47,7 @@ After a pull that changes the commit of the `images` submodule, run `git submodu
 
 The gameplay tests play the scenarios of `gametest/` in the game and check the results. CI does not run them. Run them after a change to the behavior of an Orison. After a change to the settings of the Orisons, also run them with `--suite custom`.
 
-When you add an Orison or change its English description in `src/main/resources/orisonResources/localization/eng/UIstrings.json`, change its scenarios in the same change. The scenarios are in `gametest/src/main/java/orison/gametest/Scenarios.java`. A scenario checks each effect in the description of its Orison. If a scenario cannot check an effect, add a comment that names the effect and gives the reason.
+When you add an Orison or change its English description, change its scenarios in the same change. A scenario checks each effect in the description of its Orison. If a scenario cannot check an effect, add a comment that names the effect and gives the reason.
 
 Set `test_path` to a folder outside the Steam library, for example `../orison-gametest`.
 
