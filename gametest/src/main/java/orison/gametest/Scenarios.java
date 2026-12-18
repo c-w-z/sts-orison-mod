@@ -148,28 +148,43 @@ public final class Scenarios {
      */
     private static List<Scenario> forging(boolean adv) {
         List<Scenario> scenarios = new ArrayList<>();
-        scenarios.add(forging(adv, "Strike+", "Wound", picks(), null, "[]"));
+        scenarios.add(forging(adv, "Strike+", "Wound", picks(), null, sorted()));
         // Normal: as many cards as it upgrades. Advanced: fewer cards than it upgrades.
-        scenarios.add(forging(adv, "Strike+", "Wound, Bash", picks(), null, "[Bash (discard)]"));
+        scenarios.add(forging(adv, "Strike+", "Wound, Bash", picks(), null, sorted("Bash (discard)")));
         if (adv)
             scenarios.add(forging(adv, "Strike+, Bash", "Wound, Anger", picks(), null,
-                    "[Bash (draw), Anger (discard)]"));
+                    sorted("Bash (draw)", "Anger (discard)")));
         scenarios.add(forging(adv, "Strike+, Bash, Anger, Cleave, Iron Wave", "Wound",
                 adv ? picks("Anger", "Cleave") : picks("Anger"),
-                "[Bash (draw), Anger (draw), Cleave (draw), Iron Wave (draw)]",
-                adv ? "[Anger (draw), Cleave (draw)]" : "[Anger (draw)]"));
+                sorted("Bash (draw)", "Anger (draw)", "Cleave (draw)", "Iron Wave (draw)"),
+                adv ? sorted("Anger (draw)", "Cleave (draw)") : sorted("Anger (draw)")));
         scenarios.add(forging(adv, "Strike+, Bash, Anger", "Wound, Cleave, Iron Wave",
                 adv ? picks("Anger", "Iron Wave") : picks("Iron Wave"),
-                "[Bash (draw), Anger (draw), Cleave (discard), Iron Wave (discard)]",
-                adv ? "[Anger (draw), Iron Wave (discard)]" : "[Iron Wave (discard)]"));
+                sorted("Bash (draw)", "Anger (draw)", "Cleave (discard)", "Iron Wave (discard)"),
+                adv ? sorted("Anger (draw)", "Iron Wave (discard)") : sorted("Iron Wave (discard)")));
         return scenarios;
+    }
+
+    /**
+     * The cards in alphabetical order, for example "[Anger (draw), Bash (discard)]". The description of Forging does
+     * not give an order of the cards, so the scenarios compare the cards and not their order.
+     */
+    private static String sorted(String... cards) {
+        return sorted(Arrays.asList(cards));
+    }
+
+    private static String sorted(List<String> cards) {
+        List<String> sorted = new ArrayList<>(cards);
+        Collections.sort(sorted);
+        return sorted.toString();
     }
 
     /**
      * @param draw the cards that the step puts into the draw pile, for example "Strike+, Bash"
      * @param picks the cards to click in the selection screen. Empty when the screen must not open
-     * @param choices the expected cards of the selection screen with their piles. Null when picks is empty
-     * @param upgraded the expected upgraded cards with their piles
+     * @param choices the expected cards of the selection screen with their piles, from {@link #sorted}. Null when
+     *            picks is empty
+     * @param upgraded the expected upgraded cards with their piles, from {@link #sorted}
      */
     private static Scenario forging(boolean adv, String draw, String discard, List<String> picks, String choices,
             String upgraded) {
@@ -193,7 +208,8 @@ public final class Scenarios {
         if (!picks.isEmpty())
             scenario.onGrid(s -> {
                 List<AbstractCard> grid = AbstractDungeon.gridSelectScreen.targetGroup.group;
-                s.save("choices", grid.stream().map(Scenarios::nameAndPile).collect(Collectors.toList()).toString());
+                // Before the clicks, so that an error for a missing choice or a screen that stays open shows them.
+                s.observe("choices", sorted(grid.stream().map(Scenarios::nameAndPile).collect(Collectors.toList())));
                 for (String pick : picks) {
                     AbstractCard card = grid.stream().filter(c -> c.originalName.equals(pick)).findFirst()
                             .orElseThrow(() -> new IllegalStateException(pick + " is not a choice"));
@@ -207,7 +223,7 @@ public final class Scenarios {
                 for (AbstractCard c : group.group)
                     if (c.timesUpgraded > before.getOrDefault(c.uuid, 0))
                         changed.add(nameAndPile(c));
-            return (picks.isEmpty() ? "" : "Choices " + s.get("choices") + ", ") + "upgraded " + changed;
+            return (picks.isEmpty() ? "" : "Choices " + s.get("choices") + ", ") + "upgraded " + sorted(changed);
         });
     }
 

@@ -183,7 +183,7 @@ public class GameTest implements PostInitializeSubscriber, PostUpdateSubscriber 
                     }
                 } catch (RuntimeException | LinkageError e) {
                     recordError(scenario, e);
-                    goTo(Step.NEXT_SCENARIO);
+                    leaveScenario();
                 }
                 break;
             }
@@ -202,6 +202,15 @@ public class GameTest implements PostInitializeSubscriber, PostUpdateSubscriber 
                 + TimeUnit.NANOSECONDS.toSeconds(STEP_LIMIT_NANOS) + " s: it waited for " + waitedFor
                 + ". Open screen: " + AbstractDungeon.screen + ", current action: "
                 + (action == null ? "none" : action.getClass().getSimpleName())));
+        leaveScenario();
+    }
+
+    /**
+     * Closes the open screen and drops the clicks that the game did not read, after an error in a step. Else the
+     * next scenario starts with the screen open, and the clicks can click a card of the next scenario.
+     */
+    private void leaveScenario() {
+        Mouse.clear();
         if (AbstractDungeon.isScreenUp)
             AbstractDungeon.closeCurrentScreen();
         goTo(Step.NEXT_SCENARIO);

@@ -53,6 +53,11 @@ public final class Mouse {
         frames.add(new Frame(x, y, Button.RELEASE));
     }
 
+    /** Drops the clicks that the game did not read. */
+    static void clear() {
+        frames.clear();
+    }
+
     /** True when the game read each queued click. */
     static boolean idle() {
         return frames.isEmpty();

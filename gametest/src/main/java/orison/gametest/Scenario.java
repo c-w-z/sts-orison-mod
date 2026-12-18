@@ -49,6 +49,8 @@ public final class Scenario {
     private final List<Wait> waits = new ArrayList<>();
     private Function<Scenario, String> actual;
     private final Map<String, Object> saved = new HashMap<>();
+    // The values that an error result shows, in the order of observe().
+    private final Map<String, String> observed = new LinkedHashMap<>();
 
     /** @param pkg the package of the Orison under orison.extensions.vanilla.orisons, for example "common". */
     Scenario(String pkg, String orison, boolean adv, String setup, String expected) {
@@ -107,6 +109,7 @@ public final class Scenario {
 
     public List<AbstractCard> deck() {
         saved.clear();
+        observed.clear();
         return deck.apply(this);
     }
 
@@ -124,6 +127,12 @@ public final class Scenario {
 
     void save(String key, Object value) {
         saved.put(key, value);
+    }
+
+    /** Saves a value that the actual result shows. An error result also shows it, for example the choices of a screen. */
+    void observe(String label, String value) {
+        saved.put(label, value);
+        observed.put(label, value);
     }
 
     @SuppressWarnings("unchecked")
@@ -148,7 +157,10 @@ public final class Scenario {
         result.put("variant", adv ? "advanced" : "normal");
         result.put("setup", setup);
         result.put("expected", expected);
-        result.put("actual", actualValue);
+        StringBuilder actualText = new StringBuilder(actualValue);
+        if (outcome == Outcome.ERROR)
+            observed.forEach((label, value) -> actualText.append(". Observed ").append(label).append(' ').append(value));
+        result.put("actual", actualText.toString());
         // The run script reads the outcome. The default locale can change the letters, for example I in Turkish.
         result.put("outcome", outcome.name().toLowerCase(Locale.ROOT));
         return result;
