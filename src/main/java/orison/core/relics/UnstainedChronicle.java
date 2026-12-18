@@ -44,6 +44,6 @@ public class UnstainedChronicle extends AbstractOrisonRelic {
         List<AbstractOrison> orison = OrisonLib.getRandomCommonOrison(false, 1, false);
         if (orison.isEmpty())
             return;
-        CardModifierManager.addModifier(c, orison.get(0));
+        CardModifierManager.addModifier(c, orison.get(0).obtain());
     }
 }
