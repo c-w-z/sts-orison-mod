@@ -45,11 +45,11 @@ After a pull that changes the commit of the `images` submodule, run `git submodu
 
 ## Gameplay tests
 
-The gameplay tests play each scenario in `gametest/` in the game and compare the result with the expected result. Run them after a change to the behavior of an Orison. CI does not run them.
+The gameplay tests play the scenarios of `gametest/` in the game and check the results. CI does not run them. Run them after a change to the behavior of an Orison. After a change to the settings of the Orisons, also run them with `--suite custom`.
 
-Each Orison has scenarios for its normal form and for its advanced form, in `gametest/src/main/java/orison/gametest/Scenarios.java`. The scenarios are in two suites. The `classic` suite plays each Orison with the default settings of the build. The `custom` suite first saves custom values of each Orison, and for Bastion also custom use types and use limits, through the methods that the settings screen calls. Then it plays the same scenarios. Each custom value differs from the defaults where its range allows it. When an effect opens a card selection screen, the scenario clicks the cards in the screen. A scenario checks each effect in the English description of its Orison, in `src/main/resources/orisonResources/localization/eng/UIstrings.json`. If a scenario cannot check an effect, a comment in `Scenarios.java` names the effect and gives the reason. When you add an Orison or change its description, change its scenarios in the same change.
+When you add an Orison or change its English description in `src/main/resources/orisonResources/localization/eng/UIstrings.json`, change its scenarios in the same change. The scenarios are in `gametest/src/main/java/orison/gametest/Scenarios.java`. A scenario checks each effect in the description of its Orison. If a scenario cannot check an effect, add a comment that names the effect and gives the reason.
 
-The run script runs the game from a test folder outside the Steam library. Each run starts with empty game and mod profiles in the test folder. Your saves and settings do not change. Set `test_path` to a folder for the tests, for example `../orison-gametest`. While the tests run, the test mod gives the game its own mouse position and left button after the game reads the real mouse. The real mouse does not change a result, but the cursor can still show its clicks.
+Set `test_path` to a folder outside the Steam library, for example `../orison-gametest`.
 
 1. Build the mod, then the test mod. The test mod compiles against `target/orison.jar`:
 
@@ -64,9 +64,9 @@ The run script runs the game from a test folder outside the Steam library. Each 
    node tools/gametest/run.mjs --steam "$steam_path" --work "$test_path" --report target/gametest.json
    ```
 
-Add `--suite custom` to play the `custom` suite. The script prints one line for each scenario and writes the JSON report. Exit code 0 means that no scenario failed or had an error. The game log is `$test_path/game.log`. The other parameters and the outcomes are in the `--help` text of the script.
+Exit code 0 means that no scenario failed or had an error. The game log is `$test_path/game.log`. The other parameters and the outcomes are in the `--help` text of the script.
 
-To compare two builds, for example a release and a pull request, build each one in its own worktree and run the tests with its jar. Set `base_ref` and `other_ref` to the two tags, commits or branches, for example `v3.4.0` and `origin/<branch>`. Set `base_path` and `other_path` to two empty folders. `-Dmaven.antrun.skip=true` keeps the Orison builds from copying their jars into the game. Run the commands from the root of this clone:
+To compare two builds, run the tests with the jar of each build. Set `base_ref` and `other_ref` to the two tags, commits or branches, for example `v3.4.0` and `origin/<branch>`. Set `base_path` and `other_path` to two empty folders. `-Dmaven.antrun.skip=true` keeps the builds from copying their jars into the game. Run the commands from the root of this clone:
 
 ```sh
 mvn -q package "-DSteam.path=$steam_path" -Dmaven.antrun.skip=true
@@ -82,7 +82,7 @@ node tools/gametest/run.mjs --steam "$steam_path" --work "$test_path" --orison "
 node tools/gametest/compare.mjs target/gametest-base.json target/gametest-other.json
 ```
 
-Each run starts with empty profiles, so each build runs with its default settings. Each run deletes its report file first and writes it only after it checks that the game loaded the jar of `--orison`. So `compare.mjs` stops with exit code 2 if a run stopped early or loaded another Orison mod. It also stops if the two reports have different suites. To compare custom settings, add `--suite custom` to both runs. The comparison prints each scenario with a different actual result. Decide for each difference if it is a fix or a regression.
+To compare the custom settings, add `--suite custom` to both runs. The comparison prints each scenario with a different result. Decide for each difference if it is a fix or a regression.
 
 ## Folders
 

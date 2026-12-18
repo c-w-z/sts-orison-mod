@@ -45,8 +45,9 @@ import orison.core.abstracts.AbstractOrison;
 import orison.core.abstracts.AbstractOrison.UseType;
 
 /**
- * The scenarios that GameTest plays, in order. The expected results use the default values of v3.4.0, which the
- * Classic preset keeps. Each scenario checks each effect in the English description of its Orison.
+ * The scenarios that GameTest plays, in order. The classic suite expects the default values of v3.4.0, which the
+ * Classic preset keeps. The custom suite expects the values that its scenarios save. Each scenario checks each effect
+ * in the English description of its Orison.
  */
 public final class Scenarios {
 
