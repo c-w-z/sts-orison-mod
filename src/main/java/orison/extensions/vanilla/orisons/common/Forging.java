@@ -32,7 +32,10 @@ public class Forging extends AbstractOrison {
 
     @Override
     protected void takeEffectOnUse(AbstractCard card, AbstractCreature target, UseCardAction action) {
-        addToBot(new ForgingAction(getModifiedValue(0)));
+        int amount = getModifiedValue(0);
+        // With 0 cards to choose, the selection screen could not close, and the game would soft lock.
+        if (amount > 0)
+            addToBot(new ForgingAction(amount));
     }
 
     @Override

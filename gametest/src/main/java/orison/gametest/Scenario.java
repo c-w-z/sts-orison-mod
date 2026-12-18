@@ -16,17 +16,31 @@ import orison.core.abstracts.AbstractOrison.UseType;
 
 /**
  * One gameplay test. GameTest gives each scenario its own combat with the deck of the scenario. It runs each step
- * when the player can act, or when a card selection screen is open for a step of {@link #onGrid}. It reads the
- * actual result when the player can act after the last step. A screen that stays open makes the scenario an error.
+ * when the game gets to the {@link Wait} of the step, for example when the player can act. It reads the actual
+ * result when the game gets to {@link #resultWait()} after the last step. A screen that stays open makes the
+ * scenario an error.
  */
 public final class Scenario {
 
     /** The state of the game that a step waits for. */
     public enum Wait {
         /** The player can play a card. */
-        PLAYER,
+        PLAYER("the player"),
         /** A card selection screen in a grid is open, for example the screen of Forging. */
-        GRID
+        GRID("a card selection screen"),
+        /** The player won the combat. */
+        COMBAT_WON("the end of the combat"),
+        /** The player can choose an option at a rest site. */
+        CAMPFIRE("the options of a rest site"),
+        /** The option that the player chose at a rest site is done. */
+        REST_DONE("the end of the rest site");
+
+        /** The state, for an error result. */
+        public final String text;
+
+        Wait(String text) {
+            this.text = text;
+        }
     }
 
     /** The values in a report that are not a comparison of results. */
@@ -51,6 +65,7 @@ public final class Scenario {
     private Function<Scenario, List<AbstractCard>> deck = s -> Scenarios.defaultDeck();
     private final List<Consumer<Scenario>> steps = new ArrayList<>();
     private final List<Wait> waits = new ArrayList<>();
+    private Wait resultWait = Wait.PLAYER;
     private Function<Scenario, String> actual;
     private final Map<String, Object> saved = new HashMap<>();
     // The values that an error result shows, in the order of observe().
@@ -111,8 +126,30 @@ public final class Scenario {
         return this;
     }
 
+    /** A step that runs when the player won the combat. Without it, the end of the combat makes an error. */
+    Scenario afterCombat(Consumer<Scenario> step) {
+        steps.add(step);
+        waits.add(Wait.COMBAT_WON);
+        return this;
+    }
+
+    /** A step that runs when the player can choose an option at a rest site. */
+    Scenario atCampfire(Consumer<Scenario> step) {
+        steps.add(step);
+        waits.add(Wait.CAMPFIRE);
+        return this;
+    }
+
+    /** The actual result, read when the player can act after the last step. */
     Scenario actual(Function<Scenario, String> actual) {
         this.actual = actual;
+        return this;
+    }
+
+    /** The actual result, read when the option that the player chose at a rest site is done. */
+    Scenario actualAfterRest(Function<Scenario, String> actual) {
+        this.actual = actual;
+        this.resultWait = Wait.REST_DONE;
         return this;
     }
 
@@ -186,6 +223,11 @@ public final class Scenario {
 
     public Wait waitOf(int index) {
         return waits.get(index);
+    }
+
+    /** The state that the actual result waits for. */
+    public Wait resultWait() {
+        return resultWait;
     }
 
     public void runStep(int index) {
