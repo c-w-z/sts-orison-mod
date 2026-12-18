@@ -96,53 +96,69 @@ public final class Scenarios {
     }
 
     /**
-     * The scenarios with custom settings. Each scenario saves the settings of its Orison, then plays as in classic().
-     * Each value differs from the defaults of both forms where its range allows it, so a value that the game does
-     * not read fails. The custom values of the two forms differ, so a form that reads the values of the other form
-     * fails.
+     * The scenarios with custom settings. Each scenario saves the custom settings of both forms of its Orison, then
+     * plays as in classic(). Each value differs from the defaults of both forms where its range allows it, so a value
+     * that the game does not read fails. The custom values of the two forms differ, so a form that reads a setting of
+     * the other form fails (see {@link Scenario#deck()}).
      */
     private static List<Scenario> custom() {
-        List<Scenario> all = new ArrayList<>();
-        for (boolean adv : new boolean[] { false, true }) {
-            all.add(bastion(adv, adv ? 13 : 7).values(adv ? 13 : 7).useLimit(UseType.INFINITE, 1));
-            all.add(burst(adv, adv ? 5 : 3).values(adv ? 5 : 3));
-            all.add(computation(adv, adv ? 4 : 3).values(adv ? 4 : 3));
-            all.add(drain(adv, adv ? 4 : 3).values(adv ? 4 : 3));
-            // 4 cards of the draw pile can be upgraded: more than the normal form upgrades, as many as the advanced
-            // form upgrades.
-            all.add((adv
-                    ? forging(adv, "Strike+, Bash, Anger, Cleave, Iron Wave", "Wound", picks(), null,
-                            sorted("Bash (draw)", "Anger (draw)", "Cleave (draw)", "Iron Wave (draw)"))
-                    : forging(adv, "Strike+, Bash, Anger, Cleave, Iron Wave", "Wound",
-                            picks("Anger", "Cleave", "Iron Wave"),
-                            sorted("Bash (draw)", "Anger (draw)", "Cleave (draw)", "Iron Wave (draw)"),
-                            sorted("Anger (draw)", "Cleave (draw)", "Iron Wave (draw)")))
-                    .values(adv ? 4 : 3));
-            all.add(echo(adv, adv ? 4 : 3, adv ? 12 : 7).values(adv ? 4 : 3, adv ? 12 : 7));
-            all.add(finesse(adv, adv ? 4 : 3).values(adv ? 4 : 3));
-            all.add(healing(adv, adv ? 4 : 3).values(adv ? 4 : 3));
-            all.add(insight(adv, adv ? 4 : 3).values(adv ? 4 : 3));
-            all.add(might(adv, adv ? 4 : 3).values(adv ? 4 : 3));
-            all.add(mirror(adv, adv ? 4 : 3).values(adv ? 4 : 3));
-            // Bash costs 2, so a reduction of 3 or more shows as 2. The forms swap their defaults.
-            all.add(prepare(adv, adv ? 1 : 2).values(adv ? 1 : 2));
-            all.add(resistance(adv, adv ? 4 : 3).values(adv ? 4 : 3));
-            // Spike deals the percent of the Thorns, rounded: 50 % of 4 and 75 % of 8.
-            all.add(spike(adv, adv ? 8 : 4, adv ? 6 : 2).values(adv ? 8 : 4, adv ? 75 : 50));
-            // Toxin deals the percent of the Poison, rounded: 50 % of 4 and 30 % of 10.
-            all.add(toxin(adv, adv ? 10 : 4, adv ? 3 : 2).values(adv ? 10 : 4, adv ? 30 : 50));
-            all.add(vulnerable(adv, adv ? 4 : 3).values(adv ? 4 : 3));
-            all.add(weakness(adv, adv ? 4 : 3).values(adv ? 4 : 3));
-            // Strike costs 1, so the reductions of Birth, Lex Genis and Lex Volis can only be 0 or 1. The forms swap
-            // their defaults.
-            all.add(birth(adv, adv ? 3 : 2, adv ? 0 : 1).values(adv ? 3 : 2, adv ? 0 : 1));
-            all.add(lexGenis(adv, adv ? 0 : 1).values(adv ? 0 : 1));
-            all.add(lexVolis(adv, adv ? 0 : 1).values(adv ? 0 : 1));
-        }
+        List<Scenario> normal = new ArrayList<>();
+        List<Scenario> advanced = new ArrayList<>();
+        addForms(normal, advanced, bastion(false, 7), bastion(true, 13), ints(7), ints(13));
+        addForms(normal, advanced, burst(false, 3), burst(true, 5), ints(3), ints(5));
+        addForms(normal, advanced, computation(false, 3), computation(true, 4), ints(3), ints(4));
+        addForms(normal, advanced, drain(false, 3), drain(true, 4), ints(3), ints(4));
+        addForms(normal, advanced, forgingCustom(false), forgingCustom(true), ints(3), ints(4));
+        addForms(normal, advanced, echo(false, 3, 7), echo(true, 4, 12), ints(3, 7), ints(4, 12));
+        addForms(normal, advanced, finesse(false, 3), finesse(true, 4), ints(3), ints(4));
+        addForms(normal, advanced, healing(false, 3), healing(true, 4), ints(3), ints(4));
+        addForms(normal, advanced, insight(false, 3), insight(true, 4), ints(3), ints(4));
+        addForms(normal, advanced, might(false, 3), might(true, 4), ints(3), ints(4));
+        addForms(normal, advanced, mirror(false, 3), mirror(true, 4), ints(3), ints(4));
+        // Bash costs 2, so a reduction of 3 or more shows as 2. The forms swap their defaults.
+        addForms(normal, advanced, prepare(false, 2), prepare(true, 1), ints(2), ints(1));
+        addForms(normal, advanced, resistance(false, 3), resistance(true, 4), ints(3), ints(4));
+        // Spike deals the percent of the Thorns, rounded: 50 % of 4 and 75 % of 8.
+        addForms(normal, advanced, spike(false, 4, 2), spike(true, 8, 6), ints(4, 50), ints(8, 75));
+        // Toxin deals the percent of the Poison, rounded: 50 % of 4 and 30 % of 10.
+        addForms(normal, advanced, toxin(false, 4, 2), toxin(true, 10, 3), ints(4, 50), ints(10, 30));
+        addForms(normal, advanced, vulnerable(false, 3), vulnerable(true, 4), ints(3), ints(4));
+        addForms(normal, advanced, weakness(false, 3), weakness(true, 4), ints(3), ints(4));
+        // Strike costs 1, so the reductions of Birth, Lex Genis and Lex Volis can only be 0 or 1. The forms swap
+        // their defaults.
+        addForms(normal, advanced, birth(false, 2, 1), birth(true, 3, 0), ints(2, 1), ints(3, 0));
+        addForms(normal, advanced, lexGenis(false, 1), lexGenis(true, 0), ints(1), ints(0));
+        addForms(normal, advanced, lexVolis(false, 1), lexVolis(true, 0), ints(1), ints(0));
+        List<Scenario> all = new ArrayList<>(normal);
+        all.addAll(advanced);
         all.add(useLimitPerTurn());
         all.add(useLimitPerCombat());
         all.add(useLimitZero());
         return all;
+    }
+
+    /** Adds the scenario of each form. Both scenarios save the custom values of both forms. */
+    private static void addForms(List<Scenario> normal, List<Scenario> advanced, Scenario normalScenario,
+            Scenario advancedScenario, List<Integer> normalValues, List<Integer> advancedValues) {
+        normal.add(normalScenario.values(normalValues, advancedValues));
+        advanced.add(advancedScenario.values(normalValues, advancedValues));
+    }
+
+    private static List<Integer> ints(Integer... values) {
+        return Arrays.asList(values);
+    }
+
+    /**
+     * Forging with 4 cards to upgrade in the draw pile: more than the normal form upgrades with the value 3, as many
+     * as the advanced form upgrades with the value 4.
+     */
+    private static Scenario forgingCustom(boolean adv) {
+        String draw = "Strike+, Bash, Anger, Cleave, Iron Wave";
+        String all = sorted("Bash (draw)", "Anger (draw)", "Cleave (draw)", "Iron Wave (draw)");
+        if (adv)
+            return forging(true, draw, "Wound", picks(), null, all);
+        return forging(false, draw, "Wound", picks("Anger", "Cleave", "Iron Wave"), all,
+                sorted("Anger (draw)", "Cleave (draw)", "Iron Wave (draw)"));
     }
 
     /* ========== Card use ========== */
@@ -544,29 +560,37 @@ public final class Scenarios {
 
     /* ========== Custom use type and use limit ========== */
 
+    /*
+     * The settings of the other form give another result for the tested form, so a use type or a use limit that
+     * both forms share fails.
+     */
+
     /**
-     * Bastion with use type FINITE_TURN and use limit 2. Strike costs 1, so the 3 energy of a turn play it 3 times.
-     * The use count belongs to the Orison of the card, so the scenario plays the same card each time.
+     * The normal form of Bastion with use type FINITE_TURN and use limit 2. Strike costs 1, so the 3 energy of a turn
+     * play it 3 times. The use count belongs to the Orison of the card, so the scenario plays the same card each time.
      */
     private static Scenario useLimitPerTurn() {
-        return useLimit(false, UseType.FINITE_TURN, 2, 7, 3, "Block +7, +7, +0; next turn: Block +7");
+        return useLimit(false, UseType.FINITE_TURN, 2, UseType.INFINITE, 5, 3,
+                "Block +7, +7, +0; next turn: Block +7");
     }
 
+    /** The advanced form of Bastion with use type FINITE_BATTLE and use limit 1. */
     private static Scenario useLimitPerCombat() {
-        return useLimit(true, UseType.FINITE_BATTLE, 1, 13, 2, "Block +13, +0; next turn: Block +0");
+        return useLimit(true, UseType.FINITE_TURN, 3, UseType.FINITE_BATTLE, 1, 2,
+                "Block +13, +0; next turn: Block +0");
     }
 
-    /** A use limit of 0 disables the Orison. */
+    /** The normal form of Bastion with use limit 0, which disables the Orison. */
     private static Scenario useLimitZero() {
-        return useLimit(false, UseType.INFINITE, 0, 7, 1, "Block +0; next turn: Block +0");
+        return useLimit(false, UseType.INFINITE, 0, UseType.INFINITE, 2, 1, "Block +0; next turn: Block +0");
     }
 
     /**
-     * Plays Strike with Bastion a number of times, ends the turn and plays it once more.
-     *
-     * @param block the custom value of Bastion
+     * Plays Strike with Bastion a number of times, ends the turn and plays it once more. The custom values of Bastion
+     * are 7 for the normal form and 13 for the advanced form.
      */
-    private static Scenario useLimit(boolean adv, UseType type, int limit, int block, int plays, String expected) {
+    private static Scenario useLimit(boolean adv, UseType normalType, int normalLimit, UseType advancedType,
+            int advancedLimit, int plays, String expected) {
         Scenario scenario = new Scenario("common", "Bastion", adv,
                 "Play Strike with the Orison " + plays + (plays == 1 ? " time" : " times")
                         + ", return it to the hand after each play, end the turn and play it once more",
@@ -593,8 +617,8 @@ public final class Scenarios {
                 })
                 .actual(s -> "Block " + String.join(", ", s.<List<String>>get("blocks")) + "; next turn: Block "
                         + signed(player().currentBlock - s.getInt("block")))
-                .values(block)
-                .useLimit(type, limit);
+                .values(ints(7), ints(13))
+                .useLimits(normalType, normalLimit, advancedType, advancedLimit);
     }
 
     /** Adds the Block that the last play gave to the list "blocks". */
