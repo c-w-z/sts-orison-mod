@@ -343,17 +343,18 @@ public final class Scenarios {
     /**
      * Forging in a combat, then the Smith option of a rest site after the player wins the combat. Forging upgrades
      * cards of the combat only. Smith shows each card of the deck that can be upgraded, and upgrades the card that
-     * the player clicks.
+     * the player clicks. The scenario clicks the last Defend, so an upgrade of the first choice or of another
+     * Defend fails.
      */
     private static Scenario forgingThenSmith(boolean adv) {
         List<String> picks = adv ? picks("Anger", "Cleave") : picks("Anger");
         String draw = "Bash, Anger, Cleave, Iron Wave";
         String setup = "Deck: Defend+ with the Orison and 4 Defend. Draw pile: " + draw
                 + ". Play the Defend+. In the selection screen, click " + String.join(", then ", picks)
-                + ". Win the combat. At a rest site, click Smith, then a Defend, then Confirm";
+                + ". Win the combat. At a rest site, click Smith, then the last Defend, then Confirm";
         String forged = adv ? sorted("Anger (draw)", "Cleave (draw)") : sorted("Anger (draw)");
         String expected = "Forging upgraded " + forged + ", Smith choices "
-                + sorted("Defend", "Defend", "Defend", "Defend") + ", deck upgraded " + sorted("Defend");
+                + sorted("Defend", "Defend", "Defend", "Defend") + ", deck upgraded [the clicked Defend]";
         return new Scenario("common", "Forging", adv, setup, expected)
                 .deck(s -> deck(withOrison(s, upgraded(new Defend_Red())), 4))
                 .step(s -> {
@@ -386,16 +387,22 @@ public final class Scenarios {
                 .onGrid(s -> {
                     List<AbstractCard> grid = AbstractDungeon.gridSelectScreen.targetGroup.group;
                     s.observe("Smith choices", sorted(grid.stream().map(c -> c.name).collect(Collectors.toList())));
-                    Mouse.click(choice(grid, "Defend"));
+                    AbstractCard clicked = grid.get(grid.size() - 1);
+                    if (!clicked.originalName.equals("Defend"))
+                        throw new IllegalStateException("The last choice is " + clicked.originalName);
+                    s.save("clicked", clicked.uuid);
+                    Mouse.click(clicked);
                 })
                 // Smith shows the upgraded card and waits for Confirm.
                 .onGrid(s -> Mouse.click(AbstractDungeon.gridSelectScreen.confirmButton.hb))
                 .actualAfterRest(s -> {
                     Map<UUID, Integer> before = s.get("deck");
+                    UUID clicked = s.get("clicked");
                     List<String> changed = new ArrayList<>();
                     for (AbstractCard c : player().masterDeck.group)
                         if (c.timesUpgraded > before.getOrDefault(c.uuid, 0))
-                            changed.add(c.originalName);
+                            changed.add(c.uuid.equals(clicked) ? "the clicked " + c.originalName
+                                    : "another " + c.originalName);
                     return "Forging upgraded " + s.get("Forging upgraded") + ", Smith choices "
                             + s.get("Smith choices") + ", deck upgraded " + sorted(changed);
                 });
