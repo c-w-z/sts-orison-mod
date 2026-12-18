@@ -142,7 +142,18 @@ public final class Scenarios {
         all.add(useLimitPerTurn());
         all.add(useLimitPerCombat());
         all.add(useLimitZero());
+        all.add(forgingZero(false));
+        all.add(forgingZero(true));
         return all;
+    }
+
+    /**
+     * Forging with the value 0 upgrades no card, and the selection screen does not open. The other form has a value
+     * that opens the screen, so a value of the wrong form fails.
+     */
+    private static Scenario forgingZero(boolean adv) {
+        Scenario scenario = forging(adv, "Strike+, Bash, Anger, Cleave, Iron Wave", "Wound", picks(), null, sorted());
+        return adv ? scenario.values(ints(3), ints(0)) : scenario.values(ints(0), ints(4));
     }
 
     /** Adds the scenario of each form. Both scenarios save the custom values of both forms. */
