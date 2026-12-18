@@ -12,6 +12,31 @@
       "Event Orisons (Click to Open the Config Page)"
     ]
   },
+  "${ModID}:ConfigSlotPanel": {
+    "TEXT_DICT": {
+      "TITLE": "Gameplay Presets",
+      "CURRENT": "Current: ",
+      "EDITED": "Custom settings",
+      "CLASSIC": "Classic",
+      "CLASSIC_DETAIL": "Original reward rates and Orison values.",
+      "BALANCED": "Balanced",
+      "BALANCED_DETAIL": "Lower drop rates for Orisons and Adv. Orisons.",
+      "CUSTOM_1": "Custom 1",
+      "CUSTOM_2": "Custom 2",
+      "OCCUPIED": "Saved settings",
+      "EMPTY": "Empty slot",
+      "IN_USE": "In use",
+      "APPLY": "Apply",
+      "SAVE": "Save current",
+      "OVERWRITE": "Overwrite",
+      "CONFIRM_REPLACE": "Replace your current settings?",
+      "CONFIRM_OVERWRITE": "Overwrite this saved preset?",
+      "CONFIRM": "Confirm",
+      "CANCEL": "Cancel",
+      "READ_ERROR": "Cannot read %s. Saving is off. Restore the file from a backup and restart the game.",
+      "SAVE_ERROR": "Cannot save Orison settings. The previous file was kept."
+    }
+  },
   "${ModID}:OrisonDisplay": {
     "TEXT": ["View Adv."]
   },

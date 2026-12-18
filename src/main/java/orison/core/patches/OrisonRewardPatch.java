@@ -26,7 +26,8 @@ import com.megacrit.cardcrawl.ui.buttons.ProceedButton;
 
 import javassist.CtBehavior;
 import orison.core.abstracts.AbstractOrisonReward;
-import orison.core.configs.OrisonConfig;
+import orison.core.configs.JsonConfig;
+import orison.core.configs.JsonConfigData;
 import orison.core.relics.BurialGroundsSighs;
 import orison.core.relics.ReEvolution;
 import orison.core.relics.TwistedTwinsBlack;
@@ -61,20 +62,21 @@ public class OrisonRewardPatch {
         public static void Insert(CombatRewardScreen __instance) {
             AbstractRoom room = AbstractDungeon.getCurrRoom();
 
+            JsonConfigData settings = JsonConfig.getConfig();
             float chance = 0F;
             boolean linked = false;
 
             if (room instanceof TreasureRoom)
-                chance += OrisonConfig.Reward.TREASURE_DROP_ORISON_CHANCE;
+                chance = settings.TREASURE_DROP_ORISON_CHANCE;
             else if (room instanceof MonsterRoomBoss) {
-                chance += OrisonConfig.Reward.BOSS_DROP_ORISON_CHANCE;
-                linked = OrisonConfig.Reward.BOSS_DROP_ORISON_LINKED;
+                chance = settings.BOSS_DROP_ORISON_CHANCE;
+                linked = settings.BOSS_DROP_ORISON_LINKED;
             } else if (room instanceof MonsterRoomElite) {
-                chance += OrisonConfig.Reward.ELITE_DROP_ORISON_CHANCE;
-                linked = OrisonConfig.Reward.ELITE_DROP_ORISON_LINKED;
+                chance = settings.ELITE_DROP_ORISON_CHANCE;
+                linked = settings.ELITE_DROP_ORISON_LINKED;
             } else if (isAfterCombat()) {
-                chance += OrisonConfig.Reward.MONSTER_DROP_ORISON_CHANCE;
-                linked = OrisonConfig.Reward.MONSTER_DROP_ORISON_LINKED;
+                chance = settings.MONSTER_DROP_ORISON_CHANCE;
+                linked = settings.MONSTER_DROP_ORISON_LINKED;
             }
 
             if (isAfterCombat() && AbstractDungeon.player.hasRelic(BurialGroundsSighs.ID))

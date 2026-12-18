@@ -67,20 +67,6 @@ public class TextConfig implements ConfigUIElement {
         this.option = new OrisonUseTypeConfigOption(rightX - OrisonUseTypeConfigOption.WIDTH / 2F, y, orison);
     }
 
-    public TextConfig(float x, float rightX, float y, String label, String option, int index) {
-        this(x, rightX, y, label);
-        switch (option) {
-            case "SaveConfigButton":
-                this.option = new SaveConfigButton(rightX - CheckBox.WIDTH / 2, y, index);
-                break;
-            case "LoadConfigButton":
-                this.option = new LoadConfigButton(rightX - CheckBox.WIDTH / 2, y, index);
-                break;
-            default:
-                break;
-        }
-    }
-
     public TextConfig setBg(boolean show) {
         showBg = show;
         return this;
@@ -133,13 +119,8 @@ public class TextConfig implements ConfigUIElement {
         float height = getHeight();
         float y = cY - height / 2;
 
-        if (showBg) {
-            sb.setColor(Color.DARK_GRAY);
-            float bgH = height + 2 * PADDING_Y;
-            sb.draw(BG_LEFT, x - PADDING_X, y - PADDING_Y, bgH, bgH);
-            sb.draw(BG_MIDDLE, x - PADDING_X + bgH, y - PADDING_Y, width + 2 * PADDING_X - 2 * bgH, bgH);
-            sb.draw(BG_RIGHT, x + width + PADDING_X - bgH, y - PADDING_Y, bgH, bgH);
-        }
+        if (showBg)
+            renderBackground(sb, x, y, width, height);
 
         sb.setColor(Color.WHITE);
         FontHelper.renderFontLeft(sb,
@@ -157,6 +138,14 @@ public class TextConfig implements ConfigUIElement {
             sb.draw(ImageMaster.DEBUG_HITBOX_IMG,
                     x, y, width, height);
         }
+    }
+
+    public static void renderBackground(SpriteBatch sb, float x, float y, float width, float height) {
+        sb.setColor(Color.DARK_GRAY);
+        float bgH = height + 2 * PADDING_Y;
+        sb.draw(BG_LEFT, x - PADDING_X, y - PADDING_Y, bgH, bgH);
+        sb.draw(BG_MIDDLE, x - PADDING_X + bgH, y - PADDING_Y, width + 2 * PADDING_X - 2 * bgH, bgH);
+        sb.draw(BG_RIGHT, x + width + PADDING_X - bgH, y - PADDING_Y, bgH, bgH);
     }
 
     @Override

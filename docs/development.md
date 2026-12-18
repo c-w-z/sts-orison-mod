@@ -37,7 +37,13 @@ mvn -q package "-DSteam.path=$steam_path"
 
 Quote the whole `-D` argument. Without the quotes, PowerShell splits it at the `.`, and Maven fails with `No plugin found for prefix '.path=...'`.
 
-Run the build after each change to `src/` or `pom.xml`. The build also copies `target/orison.jar` into `$steam_path/common/SlayTheSpire/mods/`. Start the game with ModTheSpire to check the change, or run the [gameplay tests](#gameplay-tests).
+Run the build after each change to `src/` or `pom.xml`. Maven runs the JUnit tests and copies `target/orison.jar` into `$steam_path/common/SlayTheSpire/mods/`. Start the game with ModTheSpire to check the change, or run the [gameplay tests](#gameplay-tests).
+
+To test settings migration and preset storage without copying the mod into the game folder, run:
+
+```sh
+mvn test "-DSteam.path=$steam_path" -Dtest=SettingsStoreTest
+```
 
 CI does not build the mod, because the build needs the jar files of the game and of the Steam Workshop items.
 
@@ -89,7 +95,8 @@ Each run starts with empty profiles, so each build runs with its default setting
 | Folder | Content |
 |---|---|
 | `src/main/java/orison/` | The Java code of the mod |
-| `src/main/resources/orisonResources/` | The localization, the default configs and the images of the mod |
+| `src/test/java/orison/` | The JUnit tests |
+| `src/main/resources/orisonResources/` | The localization and images of the mod |
 | `src/main/resources/orisonResources/images/` | A Git submodule of [c-w-z/sts-orison-mod-resources](https://github.com/c-w-z/sts-orison-mod-resources) |
 | `docs/design/` | Design docs |
 | `gametest/` | The test mod that plays the [gameplay tests](#gameplay-tests) |

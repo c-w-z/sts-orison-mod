@@ -9,8 +9,6 @@ import orison.core.abstracts.AbstractOrison.UseType;
 
 public class JsonConfigData {
 
-    public int CONFIG_SCREEN_BG = 0;
-
     public boolean CAN_ATTACH_ON_UNPLAYABLE_CARD = false;
     public boolean CAN_ATTACH_ON_STATUS = false;
     public boolean CAN_ATTACH_ON_CURSE = false;
@@ -41,25 +39,25 @@ public class JsonConfigData {
     }
 
     public static class OrisonData {
-        public String id;
         public List<Integer> values;
-        public UseType useType; // enum
+        public UseType useType;
         public Integer useLimit;
         public Float rarity;
 
-        public OrisonData(String id, List<Integer> values, UseType useType, Integer useLimit, Float rarity) {
-            this.id = id;
+        public OrisonData(List<Integer> values, UseType useType, Integer useLimit, Float rarity) {
             this.values = values;
             this.useType = useType;
             this.useLimit = useLimit;
             this.rarity = rarity;
         }
+
+        private OrisonData copy() {
+            return new OrisonData(values == null ? null : new ArrayList<>(values), useType, useLimit, rarity);
+        }
     }
 
     public JsonConfigData copy() {
         JsonConfigData newConfig = new JsonConfigData();
-        newConfig.CONFIG_SCREEN_BG = CONFIG_SCREEN_BG;
-
         newConfig.CAN_ATTACH_ON_UNPLAYABLE_CARD = CAN_ATTACH_ON_UNPLAYABLE_CARD;
         newConfig.CAN_ATTACH_ON_STATUS = CAN_ATTACH_ON_STATUS;
         newConfig.CAN_ATTACH_ON_CURSE = CAN_ATTACH_ON_CURSE;
@@ -88,12 +86,56 @@ public class JsonConfigData {
         return newConfig;
     }
 
-    public static HashMap<String, OrisonData> copy(Map<String, OrisonData> original) {
-        HashMap<String, OrisonData> copy = new HashMap<>();
-        for (OrisonData o : original.values()) {
-            List<Integer> newVals = o.values == null ? null : new ArrayList<>(o.values);
-            copy.put(o.id, new OrisonData(o.id, newVals, o.useType, o.useLimit, o.rarity));
-        }
+    private static Map<String, OrisonData> copy(Map<String, OrisonData> original) {
+        Map<String, OrisonData> copy = new HashMap<>();
+        original.forEach((id, data) -> copy.put(id, data.copy()));
         return copy;
+    }
+
+    void normalizeEvents() {
+        if (eventEnabledMap == null)
+            eventEnabledMap = new HashMap<>();
+        else
+            eventEnabledMap.values().removeIf(value -> !Boolean.FALSE.equals(value));
+    }
+
+    void fillDefaults(JsonConfigData defaults) {
+        orisonDataMap = fillDefaults(orisonDataMap, defaults.orisonDataMap);
+        advOrisonDataMap = fillDefaults(advOrisonDataMap, defaults.advOrisonDataMap);
+        normalizeEvents();
+
+        MONSTER_DROP_ORISON_CHANCE = chance(MONSTER_DROP_ORISON_CHANCE, defaults.MONSTER_DROP_ORISON_CHANCE);
+        MONSTER_DROP_ORISON_ADV_CHANCE = chance(MONSTER_DROP_ORISON_ADV_CHANCE, defaults.MONSTER_DROP_ORISON_ADV_CHANCE);
+        ELITE_DROP_ORISON_CHANCE = chance(ELITE_DROP_ORISON_CHANCE, defaults.ELITE_DROP_ORISON_CHANCE);
+        ELITE_DROP_ORISON_ADV_CHANCE = chance(ELITE_DROP_ORISON_ADV_CHANCE, defaults.ELITE_DROP_ORISON_ADV_CHANCE);
+        BOSS_DROP_ORISON_CHANCE = chance(BOSS_DROP_ORISON_CHANCE, defaults.BOSS_DROP_ORISON_CHANCE);
+        BOSS_DROP_ORISON_ADV_CHANCE = chance(BOSS_DROP_ORISON_ADV_CHANCE, defaults.BOSS_DROP_ORISON_ADV_CHANCE);
+        TREASURE_DROP_ORISON_CHANCE = chance(TREASURE_DROP_ORISON_CHANCE, defaults.TREASURE_DROP_ORISON_CHANCE);
+        TREASURE_DROP_ORISON_ADV_CHANCE = chance(TREASURE_DROP_ORISON_ADV_CHANCE, defaults.TREASURE_DROP_ORISON_ADV_CHANCE);
+    }
+
+    private static float chance(float value, float fallback) {
+        return Float.isFinite(value) ? Math.max(0F, Math.min(1F, value)) : fallback;
+    }
+
+    private static Map<String, OrisonData> fillDefaults(Map<String, OrisonData> values, Map<String, OrisonData> defaults) {
+        Map<String, OrisonData> result = values == null ? new HashMap<>() : values;
+        result.values().removeIf(value -> value == null);
+        defaults.forEach((id, base) -> {
+            OrisonData data = result.get(id);
+            if (data == null) {
+                result.put(id, base.copy());
+                return;
+            }
+            if (data.values == null || data.values.size() != base.values.size() || data.values.contains(null))
+                data.values = new ArrayList<>(base.values);
+            if (data.useType == null)
+                data.useType = base.useType;
+            if (data.useLimit == null || data.useLimit < 0)
+                data.useLimit = base.useLimit;
+            if (data.rarity == null || !Float.isFinite(data.rarity) || data.rarity < 0)
+                data.rarity = base.rarity;
+        });
+        return result;
     }
 }

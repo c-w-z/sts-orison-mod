@@ -30,7 +30,8 @@ import static orison.core.OrisonMod.makeID;
 import static orison.core.OrisonMod.makeOrisonPath;
 
 import orison.core.configs.JsonConfig;
-import orison.core.configs.OrisonConfig;
+import orison.core.configs.JsonConfigData;
+import orison.core.configs.JsonConfigData.OrisonData;
 import orison.core.interfaces.AtStartOfTurnModifier;
 import orison.core.relics.AprilTribute;
 import orison.core.relics.DeusExMachina;
@@ -57,14 +58,6 @@ public abstract class AbstractOrison extends AbstractCardModifier implements AtS
         FINITE_BATTLE,
         // TODO: 增加COOLDOWN_TURN(冷卻至少1回合)
     }
-
-    // public static final Map<String, Float> id2Rarity = new HashMap<>();
-
-    // public static final Map<String, UseType> id2UseType = new HashMap<>();
-    // public static final Map<String, Integer> id2UseLimit = new HashMap<>();
-
-    // public static final Map<String, UseType> id2AdvUseType = new HashMap<>();
-    // public static final Map<String, Integer> id2AdvUseLimit = new HashMap<>();
 
     public String id = "";
     public boolean adv = false;
@@ -120,29 +113,9 @@ public abstract class AbstractOrison extends AbstractCardModifier implements AtS
         }
     }
 
-    // public void loadConfigs() {
-    //     Float rarity = OrisonConfig.OrisonRarity.load(id);
-    //     if (rarity != null) {
-    //         id2Rarity.put(id, rarity);
-    //     }
-
-    //     List<Integer> list = OrisonConfig.OrisonValues.load(id, adv);
-    //     if (list != null && !list.isEmpty() && list.size() == getValueList().size())
-    //         for (int i = 0; i < list.size(); i++)
-    //             getValueList().set(i, list.get(i));
-
-    //     UseType type = OrisonConfig.OrisonUseType.load(id, adv);
-    //     if (type != null) {
-    //         Map<String, UseType> map = adv ? id2UseType : id2AdvUseType;
-    //         map.put(id, type);
-    //     }
-
-    //     Integer uses = OrisonConfig.OrisonUseLimit.load(id, adv);
-    //     if (uses != null) {
-    //         Map<String, Integer> map = adv ? id2UseLimit : id2AdvUseLimit;
-    //         map.put(id, uses);
-    //     }
-    // }
+    public OrisonData getDefaultSettings() {
+        return new OrisonData(new ArrayList<>(getValueList()), getDefaultUseType(), getDefaultUseLimit(), getDefaultRarity());
+    }
 
     public boolean canSetRarity() {
         return true;
@@ -153,15 +126,11 @@ public abstract class AbstractOrison extends AbstractCardModifier implements AtS
     }
 
     public float getRarity() {
-        // return id2Rarity.getOrDefault(id, getDefaultRarity());
-        return JsonConfig.getConfig().getOrisonData(id, adv).rarity;
+        return JsonConfig.getOrisonData(this).rarity;
     }
 
     public void saveRarity(float rarity) {
-        // id2Rarity.put(id, rarity);
-        // OrisonConfig.OrisonRarity.save(id, rarity);
-        JsonConfig.getConfig().getOrisonData(id, adv).rarity = rarity;
-        JsonConfig.save();
+        JsonConfig.editOrison(this, data -> data.rarity = rarity);
     }
 
     public boolean canSetUseType() {
@@ -173,17 +142,11 @@ public abstract class AbstractOrison extends AbstractCardModifier implements AtS
     }
 
     public UseType getUseType() {
-        // Map<String, UseType> map = adv ? id2UseType : id2AdvUseType;
-        // return map.getOrDefault(id, getDefaultUseType());
-        return JsonConfig.getConfig().getOrisonData(id, adv).useType;
+        return JsonConfig.getOrisonData(this).useType;
     }
 
     public void saveUseType(UseType newType) {
-        // Map<String, UseType> map = adv ? id2UseType : id2AdvUseType;
-        // map.put(id, newType);
-        // OrisonConfig.OrisonUseType.save(id, adv, newType);
-        JsonConfig.getConfig().getOrisonData(id, adv).useType = newType;
-        JsonConfig.save();
+        JsonConfig.editOrison(this, data -> data.useType = newType);
     }
 
     public boolean canSetUseLimit() {
@@ -195,17 +158,11 @@ public abstract class AbstractOrison extends AbstractCardModifier implements AtS
     }
 
     public int getUseLimit() {
-        // Map<String, Integer> map = adv ? id2UseLimit : id2AdvUseLimit;
-        // return map.getOrDefault(id, getDefaultUseLimit());
-        return JsonConfig.getConfig().getOrisonData(id, adv).useLimit;
+        return JsonConfig.getOrisonData(this).useLimit;
     }
 
     public void saveUseLimit(int newUses) {
-        // Map<String, Integer> map = adv ? id2UseLimit : id2AdvUseLimit;
-        // map.put(id, newUses);
-        // OrisonConfig.OrisonUseLimit.save(id, adv, newUses);
-        JsonConfig.getConfig().getOrisonData(id, adv).useLimit = newUses;
-        JsonConfig.save();
+        JsonConfig.editOrison(this, data -> data.useLimit = newUses);
     }
 
     public abstract List<Integer> getValueList();
@@ -223,14 +180,11 @@ public abstract class AbstractOrison extends AbstractCardModifier implements AtS
     }
 
     public int getValue(int index) {
-        // return getValueList().get(index);
-        return JsonConfig.getConfig().getOrisonData(id, adv).values.get(index);
+        return JsonConfig.getOrisonData(this).values.get(index);
     }
 
     public void saveValue(int index, int newVal) {
-        List<Integer> list = getValueList();
-        list.set(index, newVal);
-        OrisonConfig.OrisonValues.save(id, adv, list);
+        JsonConfig.editOrison(this, data -> data.values.set(index, newVal));
     }
 
     public int getModifiedValue(int index) {
@@ -281,14 +235,15 @@ public abstract class AbstractOrison extends AbstractCardModifier implements AtS
     }
 
     public static boolean canAttachOrison(AbstractCard card) {
-        if (!OrisonConfig.Orison.CAN_ATTACH_ON_UNPLAYABLE_CARD && card.cost < -1)
+        JsonConfigData settings = JsonConfig.getConfig();
+        if (!settings.CAN_ATTACH_ON_UNPLAYABLE_CARD && card.cost < -1)
             return false;
-        if (!OrisonConfig.Orison.CAN_ATTACH_ON_STATUS && card.type == CardType.STATUS)
+        if (!settings.CAN_ATTACH_ON_STATUS && card.type == CardType.STATUS)
             return false;
-        if (!OrisonConfig.Orison.CAN_ATTACH_ON_CURSE
+        if (!settings.CAN_ATTACH_ON_CURSE
                 && (card.type == CardType.CURSE || card.rarity == CardRarity.CURSE))
             return false;
-        return (OrisonConfig.Orison.CAN_ATTACH_ON_COLORLESS || card.color != CardColor.COLORLESS);
+        return settings.CAN_ATTACH_ON_COLORLESS || card.color != CardColor.COLORLESS;
     }
 
     public static void removeAllOrisons(AbstractCard card) {

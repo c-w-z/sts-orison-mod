@@ -10,7 +10,6 @@ import orison.core.abstracts.AbstractEasyCard;
 import orison.core.abstracts.AbstractEasyPotion;
 import orison.core.abstracts.AbstractOrisonRelic;
 import orison.core.configs.JsonConfig;
-import orison.core.configs.OrisonConfig;
 import orison.core.configs.Version;
 import orison.core.interfaces.OrisonExtension;
 import orison.core.libs.EventLib;
@@ -236,18 +235,14 @@ public class OrisonMod implements
 
     @Override
     public void receivePostInitialize() {
-        JsonConfig.loadDefaultConfigs();
-        OrisonConfig.initialize();
         initializeOrisonExtensions();
         OrisonLib.initialize();
+        JsonConfig.initialize();
         RewardLib.initialize();
         BaseMod.addSaveField(OrisonSave.ID, new OrisonSave());
         BaseMod.addSaveField(OrisonRng.ID, new OrisonRng());
         EventLib.initialize();
-        // Settings.isInfo = true;
         Version.checkUpdate();
-        JsonConfig.load();
-        // JsonConfig.save();
     }
 
     /** 如果有其他模組想要新增OrisonExtension，就直接SpirePostfixPatch這個函式即可 */

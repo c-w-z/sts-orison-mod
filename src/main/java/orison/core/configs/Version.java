@@ -1,64 +1,48 @@
 package orison.core.configs;
 
-import java.util.Properties;
+import static orison.core.OrisonMod.info;
+import static orison.core.OrisonMod.modID;
+
+import java.io.IOException;
 
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 
 import com.evacipated.cardcrawl.modthespire.lib.SpireConfig;
-import com.vdurmont.semver4j.Semver;
-
-import static orison.core.OrisonMod.info;
-import static orison.core.OrisonMod.modID;
 
 public class Version {
-
     private static final Logger logger = LogManager.getLogger(Version.class);
-
-    public static SpireConfig config;
-    public static String ID_MOD_VERSION = "MOD_VERSION";
-    public static String OLD_VERSION;
-
-    public static String ID_HAS_NOTICE = "HAS_NOTICE";
+    private static final String ID_MOD_VERSION = "MOD_VERSION";
+    private static final String ID_HAS_NOTICE = "HAS_NOTICE";
+    private static SpireConfig config;
     public static boolean HAS_NOTICE = true;
 
     public static void checkUpdate() {
         try {
-            Properties defaults = new Properties();
-            defaults.setProperty(ID_HAS_NOTICE, String.valueOf(HAS_NOTICE));
-            config = new SpireConfig(modID, Version.class.getSimpleName(), defaults);
-        } catch (Exception e) {
-            logger.error("OrisonConfig.Version.initialize() failed");
-            e.printStackTrace();
-        }
-
-        OLD_VERSION = null;
-        if (config.has(ID_MOD_VERSION))
-            OLD_VERSION = config.getString(ID_MOD_VERSION);
-
-        if (isVersionUpdate()) {
-            logger.info("Detect an Version Update!");
-            OrisonConfig.saveConfig(config, ID_MOD_VERSION, info.ModVersion.toString());
-            HAS_NOTICE = true;
-            OrisonConfig.saveConfig(config, ID_HAS_NOTICE, HAS_NOTICE);
-
-            if (new Semver(OLD_VERSION).isLowerThan(new Semver("4.0.0"))) {
-                JsonConfig.convertSpireConfigToJson();
-                OrisonConfig.clear();
-                OrisonConfig.save();
+            config = new SpireConfig(modID, Version.class.getSimpleName());
+            String current = info.ModVersion.toString();
+            if (!current.equals(config.getString(ID_MOD_VERSION))) {
+                config.setString(ID_MOD_VERSION, current);
+                config.setBool(ID_HAS_NOTICE, true);
+                config.save();
             }
+            HAS_NOTICE = !config.has(ID_HAS_NOTICE) || config.getBool(ID_HAS_NOTICE);
+        } catch (IOException e) {
+            logger.error("Cannot load the Orison update notice", e);
         }
-
-        if (config.has(ID_HAS_NOTICE))
-            HAS_NOTICE = config.getBool(ID_HAS_NOTICE);
-    }
-
-    public static boolean isVersionUpdate() {
-        return OLD_VERSION == null || new Semver(OLD_VERSION).isLowerThan(info.ModVersion);
     }
 
     public static void cancelNotice() {
+        if (!HAS_NOTICE)
+            return;
         HAS_NOTICE = false;
-        OrisonConfig.saveConfig(config, ID_HAS_NOTICE, HAS_NOTICE);
+        if (config != null) {
+            try {
+                config.setBool(ID_HAS_NOTICE, false);
+                config.save();
+            } catch (IOException e) {
+                logger.error("Cannot save the Orison update notice", e);
+            }
+        }
     }
 }

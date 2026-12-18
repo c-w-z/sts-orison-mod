@@ -2,223 +2,96 @@ package orison.core.configs;
 
 import static orison.core.OrisonMod.modID;
 
-import java.io.File;
-import java.io.FileNotFoundException;
-import java.io.FileReader;
-import java.io.FileWriter;
-import java.io.IOException;
-import java.io.Reader;
-import java.nio.charset.StandardCharsets;
-import java.util.ArrayList;
-import java.util.List;
+import java.nio.file.Paths;
+import java.util.function.Consumer;
 
-import javax.swing.JFileChooser;
-
-import org.apache.logging.log4j.LogManager;
-import org.apache.logging.log4j.Logger;
-
-import com.badlogic.gdx.Gdx;
 import com.evacipated.cardcrawl.modthespire.lib.SpireConfig;
-import com.google.gson.Gson;
-import com.google.gson.GsonBuilder;
 
 import orison.core.abstracts.AbstractOrison;
 import orison.core.configs.JsonConfigData.OrisonData;
 import orison.core.libs.OrisonLib;
 
-// 用Json取代SpireConfig，然後將整個架構改成Momento設計模式
-public class JsonConfig {
+public final class JsonConfig {
+    public enum Preset {
+        CLASSIC(-1), BALANCED(-1), CUSTOM_1(0), CUSTOM_2(1);
 
-    private static final Logger logger = LogManager.getLogger(JsonConfig.class);
+        final int slot;
 
-    // currunt config
-    private static JsonConfigData config = new JsonConfigData();
-    private static String curConfigFile = "config";
-
-    // public static OrisonData defaultOrisonData = new OrisonData(
-    // ErrorOrison.ID, new ArrayList<>(), UseType.INFINITE, -1, 0F);
-
-    // config save slots
-    public static List<JsonConfigData> defaultConfigData = new ArrayList<>();
-    public static List<JsonConfigData> customConfigData = new ArrayList<>();
-
-    public static void loadDefaultConfigs() {
-        defaultConfigData.add(getDefaultConfig(0));
-        defaultConfigData.add(getDefaultConfig(1));
-        customConfigData.add(getDefaultConfig(0));
-        customConfigData.add(getDefaultConfig(1));
+        Preset(int slot) {
+            this.slot = slot;
+        }
     }
 
-    public static JsonConfigData getDefaultConfig(int index) {
-        String jsonString = Gdx.files.internal(String.format("%sResources/configs/default%d.json", modID, index))
-                .readString(String.valueOf(StandardCharsets.UTF_8));
-        Gson gson = new GsonBuilder()
-                .setPrettyPrinting() // 可選，方便人看
-                .create();
-        return gson.fromJson(jsonString, JsonConfigData.class);
+    private static SettingsStore store;
+
+    private JsonConfig() {}
+
+    public static void initialize() {
+        JsonConfigData classic = new JsonConfigData();
+        for (AbstractOrison orison : OrisonLib.allOrisons) {
+            classic.orisonDataMap.put(orison.id, orison.getDefaultSettings());
+            if (orison.hasAdv)
+                classic.advOrisonDataMap.put(orison.id, orison.newInstance(true).getDefaultSettings());
+        }
+        store = new SettingsStore(Paths.get(SpireConfig.makeFilePath(modID, "settings", "json")), classic);
     }
 
+    // Gameplay reads this snapshot; mutations must go through edit().
     public static JsonConfigData getConfig() {
-        return config;
+        return store.active();
     }
 
-    public static void setConfig(JsonConfigData data) {
-        config = data;
+    public static OrisonData getOrisonData(AbstractOrison orison) {
+        OrisonData data = getConfig().getOrisonData(orison.id, orison.adv);
+        return data == null ? orison.getDefaultSettings() : data;
     }
 
-    public static void convertSpireConfigToJson() {
-        JsonConfigData newConfig = new JsonConfigData();
-
-        newConfig.CONFIG_SCREEN_BG = OrisonConfig.Preference.config
-                .getInt(OrisonConfig.Preference.ID_CONFIG_SCREEN_BG);
-
-        newConfig.CAN_ATTACH_ON_UNPLAYABLE_CARD = OrisonConfig.Orison.config
-                .getBool(OrisonConfig.Orison.ID_CAN_ATTACH_ON_UNPLAYABLE_CARD);
-        newConfig.CAN_ATTACH_ON_STATUS = OrisonConfig.Orison.config
-                .getBool(OrisonConfig.Orison.ID_CAN_ATTACH_ON_STATUS);
-        newConfig.CAN_ATTACH_ON_CURSE = OrisonConfig.Orison.config
-                .getBool(OrisonConfig.Orison.ID_CAN_ATTACH_ON_CURSE);
-        newConfig.CAN_ATTACH_ON_COLORLESS = OrisonConfig.Orison.config
-                .getBool(OrisonConfig.Orison.ID_CAN_ATTACH_ON_COLORLESS);
-
-        newConfig.MONSTER_DROP_ORISON_CHANCE = OrisonConfig.Reward.config
-                .getFloat(OrisonConfig.Reward.ID_MONSTER_DROP_ORISON_CHANCE);
-        newConfig.MONSTER_DROP_ORISON_ADV_CHANCE = OrisonConfig.Reward.config
-                .getFloat(OrisonConfig.Reward.ID_MONSTER_DROP_ORISON_ADV_CHANCE);
-        newConfig.MONSTER_DROP_ORISON_LINKED = OrisonConfig.Reward.config
-                .getBool(OrisonConfig.Reward.ID_MONSTER_DROP_ORISON_LINKED);
-
-        newConfig.ELITE_DROP_ORISON_CHANCE = OrisonConfig.Reward.config
-                .getFloat(OrisonConfig.Reward.ID_ELITE_DROP_ORISON_CHANCE);
-        newConfig.ELITE_DROP_ORISON_ADV_CHANCE = OrisonConfig.Reward.config
-                .getFloat(OrisonConfig.Reward.ID_ELITE_DROP_ORISON_ADV_CHANCE);
-        newConfig.ELITE_DROP_ORISON_LINKED = OrisonConfig.Reward.config
-                .getBool(OrisonConfig.Reward.ID_ELITE_DROP_ORISON_LINKED);
-
-        newConfig.BOSS_DROP_ORISON_CHANCE = OrisonConfig.Reward.config
-                .getFloat(OrisonConfig.Reward.ID_BOSS_DROP_ORISON_CHANCE);
-        newConfig.BOSS_DROP_ORISON_ADV_CHANCE = OrisonConfig.Reward.config
-                .getFloat(OrisonConfig.Reward.ID_BOSS_DROP_ORISON_ADV_CHANCE);
-        newConfig.BOSS_DROP_ORISON_LINKED = OrisonConfig.Reward.config
-                .getBool(OrisonConfig.Reward.ID_BOSS_DROP_ORISON_LINKED);
-
-        newConfig.TREASURE_DROP_ORISON_CHANCE = OrisonConfig.Reward.config
-                .getFloat(OrisonConfig.Reward.ID_TREASURE_DROP_ORISON_CHANCE);
-        newConfig.TREASURE_DROP_ORISON_ADV_CHANCE = OrisonConfig.Reward.config
-                .getFloat(OrisonConfig.Reward.ID_TREASURE_DROP_ORISON_ADV_CHANCE);
-
-        for (AbstractOrison o : OrisonLib.allOrisons) {
-            newConfig.orisonDataMap.put(
-                    o.id, new OrisonData(o.id,
-                            OrisonConfig.OrisonValues.load(o.id, false),
-                            OrisonConfig.OrisonUseType.load(o.id, false),
-                            OrisonConfig.OrisonUseLimit.load(o.id, false),
-                            OrisonConfig.OrisonRarity.load(o.id)));
-            newConfig.advOrisonDataMap.put(
-                    o.id, new OrisonData(o.id,
-                            OrisonConfig.OrisonValues.load(o.id, true),
-                            OrisonConfig.OrisonUseType.load(o.id, true),
-                            OrisonConfig.OrisonUseLimit.load(o.id, true),
-                            null));
-        }
-
-        // save(newConfig, "test");
-        // save(merge(defaultConfigData.get(0), newConfig), "merge");
-        config = merge(defaultConfigData.get(0), newConfig);
-        customConfigData.set(0, config.copy());
-        save();
-        saveCustomPreset(0);
+    public static void edit(Consumer<JsonConfigData> change) {
+        store.edit(change);
     }
 
-    public static void save() {
-        save(config, curConfigFile);
+    public static void editOrison(AbstractOrison orison, Consumer<OrisonData> change) {
+        edit(config -> change.accept((orison.adv ? config.advOrisonDataMap : config.orisonDataMap)
+                .computeIfAbsent(orison.id, id -> orison.getDefaultSettings())));
     }
 
-    public static void saveCustomPreset(int index) {
-        customConfigData.set(index, config.copy());
-        save(customConfigData.get(index), "customConfig" + index);
+    public static Preset activePreset() {
+        return store.activePreset();
     }
 
-    public static void save(JsonConfigData data, String fileName) {
-        Gson gson = new GsonBuilder()
-                .setPrettyPrinting() // 可選，方便人看
-                .create();
-
-        try (FileWriter writer = new FileWriter(SpireConfig.makeFilePath(modID, fileName, "json"))) {
-            gson.toJson(data, writer);
-        } catch (IOException e) {
-            logger.error("JsonConfig.save() Failed!");
-            e.printStackTrace();
-        }
+    public static boolean hasPreset(Preset preset) {
+        return store.hasPreset(preset);
     }
 
-    public static void load() {
-        config = load(curConfigFile);
+    public static boolean hasUnsavedPresetChanges() {
+        return store.hasUnsavedPresetChanges();
     }
 
-    public static void loadCustomPreset(int index) {
-        config = load("customConfig" + index);
+    public static boolean applyPreset(Preset preset) {
+        return store.apply(preset);
     }
 
-    public static JsonConfigData load(String fileName) {
-        Gson gson = new Gson();
-
-        JsonConfigData data = null;
-        try (Reader reader = new FileReader(SpireConfig.makeFilePath(modID, fileName, "json"))) {
-            data = gson.fromJson(reader, JsonConfigData.class);
-        } catch (FileNotFoundException e) {
-            data = getDefaultConfig(1);
-            save();
-            logger.error("JsonConfig.load() File Not Found, create default config...");
-            // e.printStackTrace();
-        } catch (IOException e) {
-            logger.error("JsonConfig.load() Failed!");
-            e.printStackTrace();
-        }
-
-        return data;
+    public static boolean savePreset(Preset preset) {
+        return store.savePreset(preset);
     }
 
-    // baseConfig == defaultConfig, newConfig == userConfig
-    public static JsonConfigData merge(JsonConfigData baseConfig, JsonConfigData newConfig) {
-        JsonConfigData result = newConfig.copy();
-        for (AbstractOrison o : OrisonLib.allOrisons) {
-            OrisonData baseData = baseConfig.orisonDataMap.get(o.id);
-            if (!result.orisonDataMap.containsKey(o.id))
-                result.orisonDataMap.put(o.id, baseData);
-            OrisonData data = result.orisonDataMap.get(o.id);
-            if (data.values == null || data.values.size() != baseData.values.size())
-                data.values = new ArrayList<>(baseData.values);
-            if (data.useType == null)
-                data.useType = baseData.useType;
-            if (data.useLimit == null || data.useLimit < 0)
-                data.useLimit = baseData.useLimit;
-            if (data.rarity == null || data.rarity < 0)
-                data.rarity = baseData.rarity;
-
-            baseData = baseConfig.advOrisonDataMap.get(o.id);
-            if (!result.advOrisonDataMap.containsKey(o.id))
-                result.advOrisonDataMap.put(o.id, baseData);
-            data = result.advOrisonDataMap.get(o.id);
-            if (data.values == null || data.values.size() != baseData.values.size())
-                data.values = new ArrayList<>(baseData.values);
-            if (data.useType == null)
-                data.useType = baseData.useType;
-            if (data.useLimit == null || data.useLimit < 0)
-                data.useLimit = baseData.useLimit;
-            if (data.rarity == null || data.rarity < 0)
-                data.rarity = baseData.rarity;
-        }
-        for (String eventID : baseConfig.eventEnabledMap.keySet()) {
-            if (!newConfig.eventEnabledMap.containsKey(eventID))
-                newConfig.eventEnabledMap.put(eventID, baseConfig.eventEnabledMap.get(eventID));
-        }
-        return result;
+    public static int background() {
+        return store.background();
     }
 
-    public static void saveOrisonData(AbstractOrison orison) {
-        (orison.adv ? config.orisonDataMap : config.advOrisonDataMap)
-                .put(orison.id, new OrisonData(orison.id, orison.getValueList(),
-                        orison.getUseType(), orison.getUseLimit(), orison.getRarity()));
+    public static boolean setBackground(int background) {
+        return store.setBackground(background);
+    }
+
+    public static int revision() {
+        return store.revision();
+    }
+
+    public static boolean hasError() {
+        return store.hasError();
+    }
+
+    public static String unreadableFile() {
+        return store.unreadableFile();
     }
 }
