@@ -40,6 +40,7 @@ import com.megacrit.cardcrawl.powers.StrengthPower;
 import com.megacrit.cardcrawl.powers.ThornsPower;
 import com.megacrit.cardcrawl.powers.VulnerablePower;
 import com.megacrit.cardcrawl.powers.WeakPower;
+import com.megacrit.cardcrawl.relics.AbstractRelic;
 import com.megacrit.cardcrawl.rooms.CampfireUI;
 import com.megacrit.cardcrawl.rooms.RestRoom;
 import com.megacrit.cardcrawl.ui.campfire.AbstractCampfireOption;
@@ -49,6 +50,7 @@ import com.megacrit.cardcrawl.ui.panels.EnergyPanel;
 import basemod.ReflectionHacks;
 import basemod.abstracts.AbstractCardModifier;
 import basemod.helpers.CardModifierManager;
+import orison.core.OrisonMod;
 import orison.core.abstracts.AbstractOrison;
 import orison.core.abstracts.AbstractOrison.UseType;
 
@@ -100,7 +102,72 @@ public final class Scenarios {
             all.add(lexGenis(adv, adv ? 1 : 0));
             all.add(lexVolis(adv, adv ? 1 : 0));
         }
+        all.add(deusExMachinaOldOrison());
+        all.add(deusExMachinaNewOrison());
         return all;
+    }
+
+    /* ========== Relics ========== */
+
+    // The suite is made when the mod loads, before the game can load a relic class, so the IDs do not come from the
+    // relic classes.
+    private static final String DEUS_EX_MACHINA = OrisonMod.makeID("DeusExMachina");
+    private static final String UNSTAINED_CHRONICLE = OrisonMod.makeID("UnstainedChronicle");
+
+    /**
+     * Deus Ex Machina makes each Orison that the player gets Advanced. An Orison that the player had before the
+     * relic keeps its form: in the combat, where the game plays copies of the deck, and in the deck after the game
+     * saves.
+     */
+    private static Scenario deusExMachinaOldOrison() {
+        String setup = "Deck: Strike with the Orison and 4 Defend. Then get Deus Ex Machina. Play the Strike. Win the"
+                + " combat, so that the game saves";
+        String expected = "Advanced in the combat: no, Block +5, advanced in the deck after the save: no";
+        return new Scenario("common", "Bastion", false, setup, expected)
+                .deck(s -> deck(withOrison(s, new Strike_Red()), 4))
+                .relics(DEUS_EX_MACHINA)
+                .step(s -> {
+                    AbstractCard card = find(player().hand, Scenarios::hasOrison);
+                    s.observe("combat", yesNo(orisonOf(card).adv));
+                    s.save("block", player().currentBlock);
+                    queue(card);
+                })
+                .step(s -> {
+                    s.observe("block", signed(player().currentBlock - s.getInt("block")));
+                    for (AbstractMonster m : AbstractDungeon.getMonsters().monsters)
+                        AbstractDungeon.actionManager.addToBottom(new InstantKillAction(m));
+                })
+                .actualAtRewards(s -> "Advanced in the combat: " + s.get("combat") + ", Block " + s.get("block")
+                        + ", advanced in the deck after the save: "
+                        + yesNo(orisonOf(find(player().masterDeck, Scenarios::hasOrison)).adv));
+    }
+
+    /**
+     * An Orison that the player gets with Deus Ex Machina is Advanced. Unstained Chronicle gives a random Orison to
+     * each card that the player gets.
+     */
+    private static Scenario deusExMachinaNewOrison() {
+        String setup = "Get Unstained Chronicle, then Deus Ex Machina. Get an Anger";
+        return new Scenario("common", "Bastion", false, setup, "Anger has an Orison: yes, advanced: yes")
+                .relics(UNSTAINED_CHRONICLE, DEUS_EX_MACHINA)
+                .step(s -> {
+                    AbstractCard card = newCard("Anger");
+                    // What ShowCardAndObtainEffect does when its card gets to the deck.
+                    for (AbstractRelic r : player().relics)
+                        r.onObtainCard(card);
+                    AbstractDungeon.getCurrRoom().souls.obtain(card, true);
+                    for (AbstractRelic r : player().relics)
+                        r.onMasterDeckChange();
+                    s.save("card", card);
+                })
+                .actual(s -> {
+                    AbstractCard card = s.get("card");
+                    if (!player().masterDeck.group.contains(card))
+                        return "Anger is not in the deck";
+                    AbstractOrison orison = hasOrison(card) ? orisonOf(card) : null;
+                    return "Anger has an Orison: " + yesNo(orison != null) + ", advanced: "
+                            + yesNo(orison != null && orison.adv);
+                });
     }
 
     /**
@@ -911,6 +978,13 @@ public final class Scenarios {
             if (m instanceof AbstractOrison)
                 return true;
         return false;
+    }
+
+    private static AbstractOrison orisonOf(AbstractCard card) {
+        for (AbstractCardModifier m : CardModifierManager.modifiers(card))
+            if (m instanceof AbstractOrison)
+                return (AbstractOrison) m;
+        throw new IllegalStateException(card.cardID + " has no Orison");
     }
 
     /** Puts the card into the hand and plays it. */

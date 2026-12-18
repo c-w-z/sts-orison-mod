@@ -30,9 +30,11 @@ import com.megacrit.cardcrawl.core.CardCrawlGame.GameMode;
 import com.megacrit.cardcrawl.core.Settings;
 import com.megacrit.cardcrawl.dungeons.AbstractDungeon;
 import com.megacrit.cardcrawl.helpers.ModHelper;
+import com.megacrit.cardcrawl.helpers.RelicLibrary;
 import com.megacrit.cardcrawl.helpers.TipTracker;
 import com.megacrit.cardcrawl.map.MapEdge;
 import com.megacrit.cardcrawl.map.MapRoomNode;
+import com.megacrit.cardcrawl.relics.AbstractRelic;
 import com.megacrit.cardcrawl.rooms.AbstractRoom;
 import com.megacrit.cardcrawl.rooms.CampfireUI;
 import com.megacrit.cardcrawl.rooms.MonsterRoom;
@@ -89,6 +91,8 @@ public class GameTest implements PostInitializeSubscriber, PostUpdateSubscriber 
     // The room before the combat of the current scenario. The steps wait until the game leaves it. A step can move
     // the player on, for example to a rest site.
     private AbstractRoom previousRoom;
+    // The relics that the current scenario gave the player.
+    private final List<String> scenarioRelics = new ArrayList<>();
 
     private GameTest(Path reportPath, String suite) {
         this.reportPath = reportPath;
@@ -155,7 +159,10 @@ public class GameTest implements PostInitializeSubscriber, PostUpdateSubscriber 
                     logger.info("Scenario " + scenario.orison + (scenario.adv ? " (advanced)" : "") + ": "
                             + scenario.setup());
                     try {
+                        // A relic of the scenario before can change the Orisons of the deck.
+                        loseScenarioRelics();
                         enterCombat(scenario.deck());
+                        obtainRelics(scenario.relics());
                         stepIndex = 0;
                         goTo(Step.RUN_STEP);
                     } catch (RuntimeException | LinkageError e) {
@@ -170,7 +177,8 @@ public class GameTest implements PostInitializeSubscriber, PostUpdateSubscriber 
                 Scenario.Wait wait = last ? scenario.resultWait() : scenario.waitOf(stepIndex);
                 boolean entered = AbstractDungeon.getCurrRoom() != previousRoom;
                 // An end of the combat that no step waits for stops the scenario.
-                boolean ended = entered && wait != Scenario.Wait.COMBAT_WON && combatEnded();
+                boolean ended = entered && wait != Scenario.Wait.COMBAT_WON && wait != Scenario.Wait.REWARDS
+                        && combatEnded();
                 boolean ready = entered && Mouse.idle() && reached(wait);
                 // stable() counts frames for one condition, so each frame calls it once.
                 if (!stable(ended || ready)) {
@@ -301,6 +309,24 @@ public class GameTest implements PostInitializeSubscriber, PostUpdateSubscriber 
         enterRoom(new MonsterRoom());
     }
 
+    /** Gives the player the relics as the relic command of the BaseMod console does. */
+    private void obtainRelics(List<String> ids) {
+        AbstractPlayer player = AbstractDungeon.player;
+        for (String id : ids) {
+            AbstractRelic relic = RelicLibrary.getRelic(id);
+            if (!relic.relicId.equals(id))
+                throw new IllegalStateException("No relic " + id);
+            relic.makeCopy().instantObtain(player, player.relics.size(), true);
+            scenarioRelics.add(id);
+        }
+    }
+
+    private void loseScenarioRelics() {
+        for (String id : scenarioRelics)
+            AbstractDungeon.player.loseRelic(id);
+        scenarioRelics.clear();
+    }
+
     /** Moves the player into a new room on the map, as a click on a room of the map does. */
     static void enterRoom(AbstractRoom room) {
         MapRoomNode current = AbstractDungeon.currMapNode;
@@ -324,6 +350,8 @@ public class GameTest implements PostInitializeSubscriber, PostUpdateSubscriber 
                 return campfireOpen();
             case REST_DONE:
                 return restDone();
+            case REWARDS:
+                return rewardsShown();
             default:
                 throw new IllegalArgumentException("No wait " + wait);
         }
@@ -362,6 +390,14 @@ public class GameTest implements PostInitializeSubscriber, PostUpdateSubscriber 
                 && !CampfireUI.hidden
                 && !campfire.somethingSelected
                 && !AbstractDungeon.isScreenUp;
+    }
+
+    /** True when the combat rewards show after the player won the combat. */
+    private static boolean rewardsShown() {
+        return inDungeon()
+                && AbstractDungeon.getCurrRoom() instanceof MonsterRoom
+                && AbstractDungeon.getCurrRoom().isBattleOver
+                && AbstractDungeon.screen == AbstractDungeon.CurrentScreen.COMBAT_REWARD;
     }
 
     /** True when the option that the player chose at a rest site is done, and the player can leave. */
