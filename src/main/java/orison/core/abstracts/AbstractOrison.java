@@ -221,11 +221,16 @@ public abstract class AbstractOrison extends AbstractCardModifier implements AtS
      * change the Orisons that the player had before it.
      */
     public AbstractOrison obtain() {
-        if (hasAdv && AbstractDungeon.player != null && AbstractDungeon.player.hasRelic(DeusExMachina.ID)) {
+        if (!adv && advWhenObtained()) {
             logger.info("relic DeusExMachina take effect");
             adv = true;
         }
         return this;
+    }
+
+    /** True if this Orison is Advanced when the player gets it now. */
+    public boolean advWhenObtained() {
+        return adv || (hasAdv && AbstractDungeon.player != null && AbstractDungeon.player.hasRelic(DeusExMachina.ID));
     }
 
     public AbstractOrison newInstance() {

@@ -53,6 +53,8 @@ import basemod.helpers.CardModifierManager;
 import orison.core.OrisonMod;
 import orison.core.abstracts.AbstractOrison;
 import orison.core.abstracts.AbstractOrison.UseType;
+import orison.core.abstracts.AbstractOrisonReward;
+import orison.core.rewards.RandomOrisonReward;
 
 /**
  * The scenarios that GameTest plays, in order. The classic suite expects the default values of v3.4.0, which the
@@ -104,6 +106,8 @@ public final class Scenarios {
         }
         all.add(deusExMachinaOldOrison());
         all.add(deusExMachinaNewOrison());
+        all.add(deusExMachinaPreviewOrison());
+        all.add(deusExMachinaReplacement());
         return all;
     }
 
@@ -152,12 +156,7 @@ public final class Scenarios {
                 .relics(UNSTAINED_CHRONICLE, DEUS_EX_MACHINA)
                 .step(s -> {
                     AbstractCard card = newCard("Anger");
-                    // What ShowCardAndObtainEffect does when its card gets to the deck.
-                    for (AbstractRelic r : player().relics)
-                        r.onObtainCard(card);
-                    AbstractDungeon.getCurrRoom().souls.obtain(card, true);
-                    for (AbstractRelic r : player().relics)
-                        r.onMasterDeckChange();
+                    obtainCard(card);
                     s.save("card", card);
                 })
                 .actual(s -> {
@@ -168,6 +167,85 @@ public final class Scenarios {
                     return "Anger has an Orison: " + yesNo(orison != null) + ", advanced: "
                             + yesNo(orison != null && orison.adv);
                 });
+    }
+
+    /**
+     * Unstained Chronicle adds an Orison to each card of a card reward, before the player takes one. The player can
+     * get Deus Ex Machina from the same reward screen before the card, so the Orison of the card that the player
+     * takes is Advanced. An Orison that the card had before the preview keeps its form.
+     */
+    private static Scenario deusExMachinaPreviewOrison() {
+        String setup = "Get Unstained Chronicle. A card reward shows an Anger and a Cleave with the Orison. Get Deus"
+                + " Ex Machina. Get the Anger and the Cleave";
+        String expected = "Anger: advanced in the reward no, in the deck yes. Cleave: advanced in the deck no";
+        return new Scenario("common", "Bastion", false, setup, expected)
+                .relics(UNSTAINED_CHRONICLE)
+                .step(s -> {
+                    AbstractCard anger = newCard("Anger");
+                    AbstractCard cleave = withOrison(s, newCard("Cleave"));
+                    // What AbstractDungeon.getRewardCards() does for each card of the reward.
+                    for (AbstractCard c : Arrays.asList(anger, cleave))
+                        for (AbstractRelic r : player().relics)
+                            r.onPreviewObtainCard(c);
+                    if (!hasOrison(anger))
+                        throw new IllegalStateException("Unstained Chronicle added no Orison to the Anger");
+                    s.observe("reward", yesNo(orisonOf(anger).adv));
+                    GameTest.obtainRelic(DEUS_EX_MACHINA);
+                    obtainCard(anger);
+                    obtainCard(cleave);
+                    s.save("anger", anger);
+                    s.save("cleave", cleave);
+                })
+                .actual(s -> "Anger: advanced in the reward " + s.get("reward") + ", in the deck "
+                        + yesNo(orisonOf(s.get("anger")).adv) + ". Cleave: advanced in the deck "
+                        + yesNo(orisonOf(s.get("cleave")).adv));
+    }
+
+    /**
+     * An Orison reward can replace the Orison of a card when the deck has too few cards without one. With Deus Ex
+     * Machina, each new Orison is Advanced, so a new Orison with the ID of an Advanced old one changes nothing.
+     */
+    private static Scenario deusExMachinaReplacement() {
+        int cards = 60;
+        String setup = "Get Deus Ex Machina. Deck: " + cards + " Strike with the Orison. Roll an Orison reward for "
+                + cards + " cards and claim it";
+        String expected = "New Orisons " + cards + ", Advanced " + cards + ", with the ID of the old Orison 0";
+        return new Scenario("common", "Bastion", true, setup, expected)
+                .deck(s -> {
+                    List<AbstractCard> deck = new ArrayList<>();
+                    for (int i = 0; i < cards; i++)
+                        deck.add(withOrison(s, new Strike_Red()));
+                    return deck;
+                })
+                .relics(DEUS_EX_MACHINA)
+                .step(s -> {
+                    RandomOrisonReward reward = new RandomOrisonReward(cards);
+                    reward.claimReward();
+                    List<AbstractOrison> orisons = ReflectionHacks.getPrivate(reward, AbstractOrisonReward.class,
+                            "orisons");
+                    List<AbstractCard> targets = ReflectionHacks.getPrivate(reward, AbstractOrisonReward.class,
+                            "cardsToApplyOrison");
+                    int advanced = 0;
+                    int sameId = 0;
+                    for (int i = 0; i < orisons.size(); i++) {
+                        if (orisons.get(i).adv)
+                            advanced++;
+                        if (orisons.get(i).id.equals(orisonOf(targets.get(i)).id))
+                            sameId++;
+                    }
+                    s.save("result", "New Orisons " + orisons.size() + ", Advanced " + advanced
+                            + ", with the ID of the old Orison " + sameId);
+                })
+                .actual(s -> s.get("result"));
+    }
+
+    /** What ShowCardAndObtainEffect and FastCardObtainEffect do when their card gets to the deck. */
+    private static void obtainCard(AbstractCard card) {
+        for (AbstractRelic r : player().relics)
+            r.onObtainCard(card);
+        AbstractDungeon.getCurrRoom().souls.obtain(card, true);
+        for (AbstractRelic r : player().relics)
+            r.onMasterDeckChange();
     }
 
     /**

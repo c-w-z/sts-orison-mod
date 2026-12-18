@@ -92,7 +92,7 @@ public class GameTest implements PostInitializeSubscriber, PostUpdateSubscriber 
     // the player on, for example to a rest site.
     private AbstractRoom previousRoom;
     // The relics that the current scenario gave the player.
-    private final List<String> scenarioRelics = new ArrayList<>();
+    private static final List<String> scenarioRelics = new ArrayList<>();
 
     private GameTest(Path reportPath, String suite) {
         this.reportPath = reportPath;
@@ -162,7 +162,7 @@ public class GameTest implements PostInitializeSubscriber, PostUpdateSubscriber 
                         // A relic of the scenario before can change the Orisons of the deck.
                         loseScenarioRelics();
                         enterCombat(scenario.deck());
-                        obtainRelics(scenario.relics());
+                        scenario.relics().forEach(GameTest::obtainRelic);
                         stepIndex = 0;
                         goTo(Step.RUN_STEP);
                     } catch (RuntimeException | LinkageError e) {
@@ -309,19 +309,20 @@ public class GameTest implements PostInitializeSubscriber, PostUpdateSubscriber 
         enterRoom(new MonsterRoom());
     }
 
-    /** Gives the player the relics as the relic command of the BaseMod console does. */
-    private void obtainRelics(List<String> ids) {
+    /**
+     * Gives the player the relic as the relic command of the BaseMod console does. The relic is taken away before
+     * the next scenario makes its deck.
+     */
+    static void obtainRelic(String id) {
         AbstractPlayer player = AbstractDungeon.player;
-        for (String id : ids) {
-            AbstractRelic relic = RelicLibrary.getRelic(id);
-            if (!relic.relicId.equals(id))
-                throw new IllegalStateException("No relic " + id);
-            relic.makeCopy().instantObtain(player, player.relics.size(), true);
-            scenarioRelics.add(id);
-        }
+        AbstractRelic relic = RelicLibrary.getRelic(id);
+        if (!relic.relicId.equals(id))
+            throw new IllegalStateException("No relic " + id);
+        relic.makeCopy().instantObtain(player, player.relics.size(), true);
+        scenarioRelics.add(id);
     }
 
-    private void loseScenarioRelics() {
+    private static void loseScenarioRelics() {
         for (String id : scenarioRelics)
             AbstractDungeon.player.loseRelic(id);
         scenarioRelics.clear();
