@@ -34,7 +34,10 @@ import com.megacrit.cardcrawl.helpers.TipTracker;
 import com.megacrit.cardcrawl.map.MapEdge;
 import com.megacrit.cardcrawl.map.MapRoomNode;
 import com.megacrit.cardcrawl.rooms.AbstractRoom;
+import com.megacrit.cardcrawl.rooms.CampfireUI;
 import com.megacrit.cardcrawl.rooms.MonsterRoom;
+import com.megacrit.cardcrawl.rooms.RestRoom;
+import com.megacrit.cardcrawl.vfx.campfire.CampfireSmithEffect;
 
 import basemod.BaseMod;
 import basemod.interfaces.PostInitializeSubscriber;
@@ -83,7 +86,8 @@ public class GameTest implements PostInitializeSubscriber, PostUpdateSubscriber 
     private int scenarioIndex = 0;
     private int stepIndex = 0;
     private long stepDeadline;
-    // The room before the combat of the current scenario. The steps wait until the game leaves it.
+    // The room before the combat of the current scenario. The steps wait until the game leaves it. A step can move
+    // the player on, for example to a rest site.
     private AbstractRoom previousRoom;
 
     private GameTest(Path reportPath, String suite) {
@@ -162,11 +166,12 @@ public class GameTest implements PostInitializeSubscriber, PostUpdateSubscriber 
             case RUN_STEP: {
                 Scenario scenario = scenarios.get(scenarioIndex);
                 boolean last = stepIndex == scenario.stepCount();
-                // The result waits until the player can act, so a screen that stays open is not a result.
-                Scenario.Wait wait = last ? Scenario.Wait.PLAYER : scenario.waitOf(stepIndex);
-                boolean inCombat = AbstractDungeon.getCurrRoom() != previousRoom;
-                boolean ended = inCombat && combatEnded();
-                boolean ready = inCombat && Mouse.idle() && (wait == Scenario.Wait.GRID ? gridOpen() : playerCanAct());
+                // The result waits for a state without an open screen, so a screen that stays open is not a result.
+                Scenario.Wait wait = last ? scenario.resultWait() : scenario.waitOf(stepIndex);
+                boolean entered = AbstractDungeon.getCurrRoom() != previousRoom;
+                // An end of the combat that no step waits for stops the scenario.
+                boolean ended = entered && wait != Scenario.Wait.COMBAT_WON && combatEnded();
+                boolean ready = entered && Mouse.idle() && reached(wait);
                 // stable() counts frames for one condition, so each frame calls it once.
                 if (!stable(ended || ready)) {
                     if (System.nanoTime() > stepDeadline)
@@ -200,12 +205,11 @@ public class GameTest implements PostInitializeSubscriber, PostUpdateSubscriber 
 
     /** Records an error for a scenario whose next state did not come, and closes the open screen for the next one. */
     private void stopStuckScenario(Scenario scenario, boolean last, Scenario.Wait wait) {
-        String waitedFor = wait == Scenario.Wait.GRID ? "a card selection screen" : "the player";
         String what = last ? "the result" : "step " + (stepIndex + 1) + " of " + scenario.stepCount();
         AbstractGameAction action = AbstractDungeon.actionManager.currentAction;
         // The report compares results between builds, so the text has no object addresses.
         addResult(scenario.result(Scenario.Outcome.ERROR, "The game did not get to " + what + " in "
-                + TimeUnit.NANOSECONDS.toSeconds(STEP_LIMIT_NANOS) + " s: it waited for " + waitedFor
+                + TimeUnit.NANOSECONDS.toSeconds(STEP_LIMIT_NANOS) + " s: it waited for " + wait.text
                 + ". Open screen: " + AbstractDungeon.screen + ", current action: "
                 + (action == null ? "none" : action.getClass().getSimpleName())));
         leaveScenario();
@@ -279,8 +283,8 @@ public class GameTest implements PostInitializeSubscriber, PostUpdateSubscriber 
     }
 
     /**
-     * Gives the player the deck and full HP, then does what the fight command of the BaseMod console does. The
-     * game resets the hand, the piles and the powers when the player enters the combat.
+     * Gives the player the deck and full HP, then enters a combat as the fight command of the BaseMod console does.
+     * The game resets the hand, the piles and the powers when the player enters the combat.
      */
     private void enterCombat(List<AbstractCard> deck) {
         AbstractPlayer player = AbstractDungeon.player;
@@ -294,13 +298,35 @@ public class GameTest implements PostInitializeSubscriber, PostUpdateSubscriber 
         previousRoom = AbstractDungeon.getCurrRoom();
         // When the player leaves a combat, the game removes the first encounter of the list.
         AbstractDungeon.monsterList.add(previousRoom instanceof MonsterRoom ? 1 : 0, ENCOUNTER);
+        enterRoom(new MonsterRoom());
+    }
+
+    /** Moves the player into a new room on the map, as a click on a room of the map does. */
+    static void enterRoom(AbstractRoom room) {
         MapRoomNode current = AbstractDungeon.currMapNode;
         MapRoomNode node = new MapRoomNode(current.x, current.y);
-        node.room = new MonsterRoom();
+        node.room = room;
         for (MapEdge edge : current.getEdges())
             node.addEdge(edge);
         AbstractDungeon.nextRoom = node;
         AbstractDungeon.nextRoomTransitionStart();
+    }
+
+    private static boolean reached(Scenario.Wait wait) {
+        switch (wait) {
+            case PLAYER:
+                return playerCanAct();
+            case GRID:
+                return gridOpen();
+            case COMBAT_WON:
+                return combatEnded();
+            case CAMPFIRE:
+                return campfireOpen();
+            case REST_DONE:
+                return restDone();
+            default:
+                throw new IllegalArgumentException("No wait " + wait);
+        }
     }
 
     /** True when the game waits for the player to play a card in combat. */
@@ -320,12 +346,31 @@ public class GameTest implements PostInitializeSubscriber, PostUpdateSubscriber 
                 && !actions.turnHasEnded;
     }
 
-    /** True when a card selection screen in a grid is open in combat, for example the screen of Forging. */
+    /** True when a card selection screen in a grid is open, for example the screen of Forging. */
     private static boolean gridOpen() {
         return inDungeon()
-                && AbstractDungeon.getCurrRoom() instanceof MonsterRoom
                 && AbstractDungeon.isScreenUp
                 && AbstractDungeon.screen == AbstractDungeon.CurrentScreen.GRID;
+    }
+
+    /** True when the player can choose an option at a rest site. */
+    private static boolean campfireOpen() {
+        if (!inDungeon() || !(AbstractDungeon.getCurrRoom() instanceof RestRoom))
+            return false;
+        CampfireUI campfire = ((RestRoom) AbstractDungeon.getCurrRoom()).campfireUI;
+        return campfire != null
+                && !CampfireUI.hidden
+                && !campfire.somethingSelected
+                && !AbstractDungeon.isScreenUp;
+    }
+
+    /** True when the option that the player chose at a rest site is done, and the player can leave. */
+    private static boolean restDone() {
+        return inDungeon()
+                && AbstractDungeon.getCurrRoom() instanceof RestRoom
+                && AbstractDungeon.getCurrRoom().phase == AbstractRoom.RoomPhase.COMPLETE
+                && !AbstractDungeon.isScreenUp
+                && AbstractDungeon.effectList.stream().noneMatch(e -> e instanceof CampfireSmithEffect);
     }
 
     /** True when the enemies of the combat died and the game resolved the remaining actions. */

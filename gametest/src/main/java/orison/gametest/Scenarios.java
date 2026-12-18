@@ -14,7 +14,9 @@ import java.util.function.Predicate;
 import java.util.function.ToIntFunction;
 import java.util.stream.Collectors;
 
+import com.megacrit.cardcrawl.actions.common.ApplyPowerAction;
 import com.megacrit.cardcrawl.actions.common.DiscardSpecificCardAction;
+import com.megacrit.cardcrawl.actions.common.InstantKillAction;
 import com.megacrit.cardcrawl.actions.utility.NewQueueCardAction;
 import com.megacrit.cardcrawl.cards.AbstractCard;
 import com.megacrit.cardcrawl.cards.CardGroup;
@@ -32,13 +34,19 @@ import com.megacrit.cardcrawl.helpers.CardLibrary;
 import com.megacrit.cardcrawl.monsters.AbstractMonster;
 import com.megacrit.cardcrawl.powers.AbstractPower;
 import com.megacrit.cardcrawl.powers.ArtifactPower;
+import com.megacrit.cardcrawl.powers.DuplicationPower;
 import com.megacrit.cardcrawl.powers.PoisonPower;
 import com.megacrit.cardcrawl.powers.StrengthPower;
 import com.megacrit.cardcrawl.powers.ThornsPower;
 import com.megacrit.cardcrawl.powers.VulnerablePower;
 import com.megacrit.cardcrawl.powers.WeakPower;
+import com.megacrit.cardcrawl.rooms.CampfireUI;
+import com.megacrit.cardcrawl.rooms.RestRoom;
+import com.megacrit.cardcrawl.ui.campfire.AbstractCampfireOption;
+import com.megacrit.cardcrawl.ui.campfire.SmithOption;
 import com.megacrit.cardcrawl.ui.panels.EnergyPanel;
 
+import basemod.ReflectionHacks;
 import basemod.abstracts.AbstractCardModifier;
 import basemod.helpers.CardModifierManager;
 import orison.core.abstracts.AbstractOrison;
@@ -243,7 +251,172 @@ public final class Scenarios {
                 adv ? picks("Anger", "Iron Wave") : picks("Iron Wave"),
                 sorted("Bash (draw)", "Anger (draw)", "Cleave (discard)", "Iron Wave (discard)"),
                 adv ? sorted("Anger (draw)", "Iron Wave (discard)") : sorted("Iron Wave (discard)")));
+        scenarios.add(forgingScroll(adv));
+        scenarios.add(forgingTwice(adv));
+        scenarios.add(forgingThenSmith(adv));
         return scenarios;
+    }
+
+    /**
+     * Forging with 24 cards to upgrade, more than the screen shows. The last card of the discard pile shows only
+     * after a scroll down. The game takes a click outside the screen, which the player cannot do, so the scenario
+     * checks that the card was below the screen before the click scrolled to it.
+     */
+    private static Scenario forgingScroll(boolean adv) {
+        String draw = String.join(", ", Collections.nCopies(12, "Anger"));
+        String discard = String.join(", ", Collections.nCopies(11, "Cleave")) + ", Iron Wave";
+        List<String> picks = adv ? picks("Iron Wave", "Anger") : picks("Iron Wave");
+        List<String> choices = new ArrayList<>(Collections.nCopies(12, "Anger (draw)"));
+        choices.addAll(Collections.nCopies(11, "Cleave (discard)"));
+        choices.add("Iron Wave (discard)");
+        String upgraded = adv ? sorted("Anger (draw)", "Iron Wave (discard)") : sorted("Iron Wave (discard)");
+        String setup = "Defend+ with the Orison and 4 Defend in the hand. Draw pile: " + draw + ". Discard pile: "
+                + discard + ". Play the Defend+. In the selection screen, click " + String.join(", then ", picks);
+        return new Scenario("common", "Forging", adv, setup,
+                "Choices " + sorted(choices) + ", Iron Wave below the screen: yes, upgraded " + upgraded)
+                .deck(s -> deck(withOrison(s, upgraded(new Defend_Red())), 4))
+                .step(s -> {
+                    AbstractCard card = find(player().hand, Scenarios::hasOrison);
+                    for (String name : draw.split(", "))
+                        player().drawPile.addToTop(newCard(name));
+                    for (String name : discard.split(", "))
+                        player().discardPile.addToTop(newCard(name));
+                    s.save("upgrades", upgrades());
+                    queue(card);
+                })
+                .onGrid(s -> {
+                    AbstractCard ironWave = choice(AbstractDungeon.gridSelectScreen.targetGroup.group, "Iron Wave");
+                    s.observe("below", yesNo(ironWave.hb.cY + ironWave.hb.height / 2 < 0));
+                    choose(s, "choices", picks);
+                })
+                .actual(s -> "Choices " + s.get("choices") + ", Iron Wave below the screen: " + s.get("below")
+                        + ", upgraded " + upgradedInCombat(s));
+    }
+
+    /**
+     * Forging on a card that Duplication plays twice. The second selection screen opens after the first one closes,
+     * without the cards that the first one upgraded.
+     */
+    private static Scenario forgingTwice(boolean adv) {
+        List<String> first = adv ? picks("Anger", "Cleave") : picks("Anger");
+        List<String> second = adv ? picks("Bash", "Iron Wave") : picks("Bash");
+        String draw = "Bash, Anger, Cleave, Iron Wave, Strike";
+        String setup = "Defend+ with the Orison and 4 Defend in the hand, Duplication 1. Draw pile: " + draw
+                + ". Play the Defend+. In the first selection screen, click " + String.join(", then ", first)
+                + ". In the second, click " + String.join(", then ", second);
+        String firstChoices = sorted("Bash (draw)", "Anger (draw)", "Cleave (draw)", "Iron Wave (draw)",
+                "Strike (draw)");
+        String secondChoices = adv ? sorted("Bash (draw)", "Iron Wave (draw)", "Strike (draw)")
+                : sorted("Bash (draw)", "Cleave (draw)", "Iron Wave (draw)", "Strike (draw)");
+        String upgraded = adv ? sorted("Anger (draw)", "Bash (draw)", "Cleave (draw)", "Iron Wave (draw)")
+                : sorted("Anger (draw)", "Bash (draw)");
+        String expected = "First choices " + firstChoices + ", second choices " + secondChoices + ", upgraded "
+                + upgraded;
+        return new Scenario("common", "Forging", adv, setup, expected)
+                .deck(s -> deck(withOrison(s, upgraded(new Defend_Red())), 4))
+                .step(s -> {
+                    AbstractCard card = find(player().hand, Scenarios::hasOrison);
+                    for (String name : draw.split(", "))
+                        player().drawPile.addToTop(newCard(name));
+                    s.save("upgrades", upgrades());
+                    AbstractDungeon.actionManager.addToBottom(
+                            new ApplyPowerAction(player(), player(), new DuplicationPower(player(), 1), 1));
+                    queue(card);
+                })
+                .onGrid(s -> choose(s, "first choices", first))
+                .onGrid(s -> choose(s, "second choices", second))
+                .actual(s -> "First choices " + s.get("first choices") + ", second choices "
+                        + s.get("second choices") + ", upgraded " + upgradedInCombat(s));
+    }
+
+    /**
+     * Forging in a combat, then the Smith option of a rest site after the player wins the combat. Forging upgrades
+     * cards of the combat only. Smith shows each card of the deck that can be upgraded, and upgrades the card that
+     * the player clicks.
+     */
+    private static Scenario forgingThenSmith(boolean adv) {
+        List<String> picks = adv ? picks("Anger", "Cleave") : picks("Anger");
+        String draw = "Bash, Anger, Cleave, Iron Wave";
+        String setup = "Deck: Defend+ with the Orison and 4 Defend. Draw pile: " + draw
+                + ". Play the Defend+. In the selection screen, click " + String.join(", then ", picks)
+                + ". Win the combat. At a rest site, click Smith, then a Defend, then Confirm";
+        String forged = adv ? sorted("Anger (draw)", "Cleave (draw)") : sorted("Anger (draw)");
+        String expected = "Forging upgraded " + forged + ", Smith choices "
+                + sorted("Defend", "Defend", "Defend", "Defend") + ", deck upgraded " + sorted("Defend");
+        return new Scenario("common", "Forging", adv, setup, expected)
+                .deck(s -> deck(withOrison(s, upgraded(new Defend_Red())), 4))
+                .step(s -> {
+                    AbstractCard card = find(player().hand, Scenarios::hasOrison);
+                    for (String name : draw.split(", "))
+                        player().drawPile.addToTop(newCard(name));
+                    s.save("upgrades", upgrades());
+                    queue(card);
+                })
+                .onGrid(s -> choose(s, "choices", picks))
+                .step(s -> {
+                    s.observe("Forging upgraded", upgradedInCombat(s));
+                    for (AbstractMonster m : AbstractDungeon.getMonsters().monsters)
+                        AbstractDungeon.actionManager.addToBottom(new InstantKillAction(m));
+                })
+                .afterCombat(s -> {
+                    s.save("deck", upgrades(player().masterDeck));
+                    GameTest.enterRoom(new RestRoom());
+                })
+                .atCampfire(s -> {
+                    CampfireUI campfire = ((RestRoom) AbstractDungeon.getCurrRoom()).campfireUI;
+                    List<AbstractCampfireOption> options = ReflectionHacks.getPrivate(campfire, CampfireUI.class,
+                            "buttons");
+                    AbstractCampfireOption smith = options.stream().filter(o -> o instanceof SmithOption).findFirst()
+                            .orElseThrow(() -> new IllegalStateException("No Smith option"));
+                    if (!smith.usable)
+                        throw new IllegalStateException("The Smith option cannot be used");
+                    Mouse.click(smith.hb);
+                })
+                .onGrid(s -> {
+                    List<AbstractCard> grid = AbstractDungeon.gridSelectScreen.targetGroup.group;
+                    s.observe("Smith choices", sorted(grid.stream().map(c -> c.name).collect(Collectors.toList())));
+                    Mouse.click(choice(grid, "Defend"));
+                })
+                // Smith shows the upgraded card and waits for Confirm.
+                .onGrid(s -> Mouse.click(AbstractDungeon.gridSelectScreen.confirmButton.hb))
+                .actualAfterRest(s -> {
+                    Map<UUID, Integer> before = s.get("deck");
+                    List<String> changed = new ArrayList<>();
+                    for (AbstractCard c : player().masterDeck.group)
+                        if (c.timesUpgraded > before.getOrDefault(c.uuid, 0))
+                            changed.add(c.originalName);
+                    return "Forging upgraded " + s.get("Forging upgraded") + ", Smith choices "
+                            + s.get("Smith choices") + ", deck upgraded " + sorted(changed);
+                });
+    }
+
+    /**
+     * Saves the cards of the open selection screen with their piles under the label, then clicks the picks. The
+     * cards are saved before the clicks, so that an error for a missing choice or a screen that stays open shows
+     * them.
+     */
+    private static void choose(Scenario s, String label, List<String> picks) {
+        List<AbstractCard> grid = AbstractDungeon.gridSelectScreen.targetGroup.group;
+        s.observe(label, sorted(grid.stream().map(Scenarios::nameAndPile).collect(Collectors.toList())));
+        for (String pick : picks)
+            Mouse.click(choice(grid, pick));
+    }
+
+    /** The first card of the screen with the name, before an upgrade. */
+    private static AbstractCard choice(List<AbstractCard> grid, String name) {
+        return grid.stream().filter(c -> c.originalName.equals(name)).findFirst()
+                .orElseThrow(() -> new IllegalStateException(name + " is not a choice"));
+    }
+
+    /** The cards of the combat that were upgraded after the step saved "upgrades", from {@link #sorted}. */
+    private static String upgradedInCombat(Scenario s) {
+        Map<UUID, Integer> before = s.get("upgrades");
+        List<String> changed = new ArrayList<>();
+        for (CardGroup group : combatGroups())
+            for (AbstractCard c : group.group)
+                if (c.timesUpgraded > before.getOrDefault(c.uuid, 0))
+                    changed.add(nameAndPile(c));
+        return sorted(changed);
     }
 
     /**
@@ -287,29 +460,15 @@ public final class Scenarios {
                     queue(card);
                 });
         if (!picks.isEmpty())
-            scenario.onGrid(s -> {
-                List<AbstractCard> grid = AbstractDungeon.gridSelectScreen.targetGroup.group;
-                // Before the clicks, so that an error for a missing choice or a screen that stays open shows them.
-                s.observe("choices", sorted(grid.stream().map(Scenarios::nameAndPile).collect(Collectors.toList())));
-                for (String pick : picks) {
-                    AbstractCard card = grid.stream().filter(c -> c.originalName.equals(pick)).findFirst()
-                            .orElseThrow(() -> new IllegalStateException(pick + " is not a choice"));
-                    Mouse.click(card);
-                }
-            });
-        return scenario.actual(s -> {
-            Map<UUID, Integer> before = s.get("upgrades");
-            List<String> changed = new ArrayList<>();
-            for (CardGroup group : combatGroups())
-                for (AbstractCard c : group.group)
-                    if (c.timesUpgraded > before.getOrDefault(c.uuid, 0))
-                        changed.add(nameAndPile(c));
-            return (picks.isEmpty() ? "" : "Choices " + s.get("choices") + ", ") + "upgraded " + sorted(changed);
-        });
+            scenario.onGrid(s -> choose(s, "choices", picks));
+        return scenario.actual(s -> (picks.isEmpty() ? "" : "Choices " + s.get("choices") + ", ") + "upgraded "
+                + upgradedInCombat(s));
     }
 
     private static AbstractCard newCard(String name) {
         switch (name) {
+            case "Strike":
+                return new Strike_Red();
             case "Strike+":
                 return upgraded(new Strike_Red());
             case "Wound":
@@ -348,8 +507,14 @@ public final class Scenarios {
     private static Map<UUID, Integer> upgrades() {
         Map<UUID, Integer> upgrades = new HashMap<>();
         for (CardGroup group : combatGroups())
-            for (AbstractCard c : group.group)
-                upgrades.put(c.uuid, c.timesUpgraded);
+            upgrades.putAll(upgrades(group));
+        return upgrades;
+    }
+
+    private static Map<UUID, Integer> upgrades(CardGroup group) {
+        Map<UUID, Integer> upgrades = new HashMap<>();
+        for (AbstractCard c : group.group)
+            upgrades.put(c.uuid, c.timesUpgraded);
         return upgrades;
     }
 
