@@ -51,6 +51,8 @@ public class GameTest implements PostInitializeSubscriber, PostUpdateSubscriber 
 
     /** The path of the JSON report. Without it, the mod does nothing, so a normal game is not taken over. */
     public static final String REPORT_ENV = "ORISON_GAMETEST_REPORT";
+    /** The suite of {@link Scenarios#suite}. Default: classic. */
+    public static final String SUITE_ENV = "ORISON_GAMETEST_SUITE";
 
     // A fixed seed and character give each build the same run.
     private static final long SEED = 1234567890L;
@@ -72,7 +74,8 @@ public class GameTest implements PostInitializeSubscriber, PostUpdateSubscriber 
     }
 
     private final Path reportPath;
-    private final List<Scenario> scenarios = Scenarios.all();
+    private final String suite;
+    private final List<Scenario> scenarios;
     private final List<Map<String, Object>> results = new ArrayList<>();
     private final long deadline = System.nanoTime() + TIME_LIMIT_NANOS;
     private Step step = Step.START_RUN;
@@ -83,8 +86,10 @@ public class GameTest implements PostInitializeSubscriber, PostUpdateSubscriber 
     // The room before the combat of the current scenario. The steps wait until the game leaves it.
     private AbstractRoom previousRoom;
 
-    private GameTest(Path reportPath) {
+    private GameTest(Path reportPath, String suite) {
         this.reportPath = reportPath;
+        this.suite = suite;
+        this.scenarios = Scenarios.suite(suite);
     }
 
     public static void initialize() {
@@ -93,7 +98,8 @@ public class GameTest implements PostInitializeSubscriber, PostUpdateSubscriber 
             logger.warn(REPORT_ENV + " is not set. The gameplay tests do not run.");
             return;
         }
-        BaseMod.subscribe(new GameTest(Paths.get(report)));
+        String suite = System.getenv(SUITE_ENV);
+        BaseMod.subscribe(new GameTest(Paths.get(report), suite == null || suite.isEmpty() ? "classic" : suite));
         Mouse.enable();
     }
 
@@ -143,7 +149,7 @@ public class GameTest implements PostInitializeSubscriber, PostUpdateSubscriber 
                 } else if (stable(inDungeon())) {
                     Scenario scenario = scenarios.get(scenarioIndex);
                     logger.info("Scenario " + scenario.orison + (scenario.adv ? " (advanced)" : "") + ": "
-                            + scenario.setup);
+                            + scenario.setup());
                     try {
                         enterCombat(scenario.deck());
                         stepIndex = 0;
@@ -344,6 +350,7 @@ public class GameTest implements PostInitializeSubscriber, PostUpdateSubscriber 
         // The run script checks that the game loaded the Orison mod that it was given.
         report.put("orisonJar", orison == null || orison.jarURL == null ? null : orison.jarURL.toString());
         report.put("orisonVersion", orison == null || orison.ModVersion == null ? null : orison.ModVersion.toString());
+        report.put("suite", suite);
         report.put("character", CHARACTER.name());
         report.put("seed", SEED);
         report.put("encounter", ENCOUNTER);

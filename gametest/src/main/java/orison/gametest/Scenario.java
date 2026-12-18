@@ -12,6 +12,7 @@ import java.util.function.Function;
 import com.megacrit.cardcrawl.cards.AbstractCard;
 
 import orison.core.abstracts.AbstractOrison;
+import orison.core.abstracts.AbstractOrison.UseType;
 
 /**
  * One gameplay test. GameTest gives each scenario its own combat with the deck of the scenario. It runs each step
@@ -41,8 +42,11 @@ public final class Scenario {
     public final String orison;
     private final String orisonClass;
     public final boolean adv;
-    public final String setup;
+    private String setup;
     public final String expected;
+    // The custom settings of the normal form and of the advanced form that the scenario saves before its deck.
+    private final FormSettings normalSettings = new FormSettings();
+    private final FormSettings advancedSettings = new FormSettings();
 
     private Function<Scenario, List<AbstractCard>> deck = s -> Scenarios.defaultDeck();
     private final List<Consumer<Scenario>> steps = new ArrayList<>();
@@ -59,6 +63,33 @@ public final class Scenario {
         this.adv = adv;
         this.setup = setup;
         this.expected = expected;
+    }
+
+    /** The setup, with the custom settings first. */
+    public String setup() {
+        return setup;
+    }
+
+    /**
+     * Custom values of both forms of the Orison, in the order of the settings screen. The scenario saves them before
+     * its deck, through the method that the settings screen calls.
+     */
+    Scenario values(List<Integer> normal, List<Integer> advanced) {
+        normalSettings.values = normal;
+        advancedSettings.values = advanced;
+        setup = "Values: normal " + normal + ", advanced " + advanced + ". " + setup;
+        return this;
+    }
+
+    /** Custom use types and use limits of both forms. The scenario saves them as {@link #values} does. */
+    Scenario useLimits(UseType normalType, int normalLimit, UseType advancedType, int advancedLimit) {
+        normalSettings.useType = normalType;
+        normalSettings.useLimit = normalLimit;
+        advancedSettings.useType = advancedType;
+        advancedSettings.useLimit = advancedLimit;
+        setup = "Use limits: normal " + normalType + " " + normalLimit + ", advanced " + advancedType + " "
+                + advancedLimit + ". " + setup;
+        return this;
     }
 
     /** The master deck for the combat of the scenario. Without it, the deck is {@link Scenarios#defaultDeck()}. */
@@ -95,22 +126,58 @@ public final class Scenario {
     }
 
     /**
-     * A new instance of the Orison. The class is found by name, so the test mod also runs against builds that do
-     * not have every Orison.
+     * A new instance of the Orison in the form of the scenario. The class is found by name, so the test mod also
+     * runs against builds that do not have every Orison.
      */
     public AbstractOrison newOrison() {
+        return newOrison(adv);
+    }
+
+    private AbstractOrison newOrison(boolean advanced) {
         try {
             return (AbstractOrison) Class.forName(orisonClass, true, Scenario.class.getClassLoader())
-                    .getConstructor(boolean.class).newInstance(adv);
+                    .getConstructor(boolean.class).newInstance(advanced);
         } catch (ReflectiveOperationException e) {
             throw new IllegalStateException("Cannot create " + orisonClass, e);
         }
     }
 
+    /**
+     * Saves the custom settings, then makes the deck. An Orison reads some values when a card gets it. The
+     * scenario saves the settings of the other form last. If both forms share a setting, the scenario then reads the
+     * value of the other form and fails.
+     */
     public List<AbstractCard> deck() {
         saved.clear();
         observed.clear();
+        save(adv);
+        save(!adv);
         return deck.apply(this);
+    }
+
+    private void save(boolean advanced) {
+        FormSettings form = advanced ? advancedSettings : normalSettings;
+        if (form.values == null && form.useType == null)
+            return;
+        AbstractOrison settings = newOrison(advanced);
+        if (form.values != null) {
+            if (settings.getValueCount() != form.values.size())
+                throw new IllegalStateException(
+                        "The Orison has " + settings.getValueCount() + " values, the scenario sets " + form.values.size());
+            for (int i = 0; i < form.values.size(); i++)
+                settings.saveValue(i, form.values.get(i));
+        }
+        if (form.useType != null) {
+            settings.saveUseType(form.useType);
+            settings.saveUseLimit(form.useLimit);
+        }
+    }
+
+    /** The custom settings of one form. Null when the scenario keeps the setting. */
+    private static final class FormSettings {
+        List<Integer> values;
+        UseType useType;
+        int useLimit;
     }
 
     public int stepCount() {
@@ -155,7 +222,7 @@ public final class Scenario {
         Map<String, Object> result = new LinkedHashMap<>();
         result.put("orison", orison);
         result.put("variant", adv ? "advanced" : "normal");
-        result.put("setup", setup);
+        result.put("setup", setup());
         result.put("expected", expected);
         StringBuilder actualText = new StringBuilder(actualValue);
         if (outcome == Outcome.ERROR)

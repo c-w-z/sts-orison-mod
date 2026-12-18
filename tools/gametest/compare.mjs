@@ -7,6 +7,8 @@ pull request. It prints each scenario whose actual result or outcome differs, an
 that only one report has. A person decides if a difference is a fix or a regression.
 
 A scenario is the same in both reports when the Orison, the variant and the setup are the same.
+Both reports must have the same suite. A report without a suite comes from a test mod without
+suites: run the tests again with the current test mod.
 
 Example:
   node tools/gametest/compare.mjs target/gametest-v3.4.0.json target/gametest.json
@@ -39,6 +41,8 @@ function load(file) {
   if (!Array.isArray(report.results)) fail(`The report ${file} has no results.`);
   // A report of a run that did not finish has only some scenarios. The comparison would show the rest as missing.
   if (report.status !== 'done') fail(`The run of ${file} did not finish: ${report.status}.`);
+  if (typeof report.suite !== 'string')
+    fail(`The report ${file} has no suite. Run the tests again with the current test mod.`);
   const byKey = new Map();
   for (const r of report.results) byKey.set(`${r.orison} (${r.variant}): ${r.setup}`, r);
   return { report, byKey };
@@ -46,6 +50,8 @@ function load(file) {
 
 const base = load(args[0]);
 const other = load(args[1]);
+if (base.report.suite !== other.report.suite)
+  fail(`The reports have different suites: ${base.report.suite} and ${other.report.suite}.`);
 console.log(`Base:  Orison ${base.report.orisonVersion} (${args[0]})`);
 console.log(`Other: Orison ${other.report.orisonVersion} (${args[1]})`);
 
