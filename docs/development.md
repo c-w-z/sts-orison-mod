@@ -47,9 +47,9 @@ After a pull that changes the commit of the `images` submodule, run `git submodu
 
 The gameplay tests play each scenario in `gametest/` in the game and compare the result with the expected result. Run them after a change to the behavior of an Orison. CI does not run them.
 
-Each Orison except Forging has a scenario for its normal form and one for its advanced form, in `gametest/src/main/java/orison/gametest/Scenarios.java`. Forging has no scenario, because its effect opens a card selection screen. A scenario checks each effect in the English description of its Orison, in `src/main/resources/orisonResources/localization/eng/UIstrings.json`. If a scenario cannot check an effect, a comment in `Scenarios.java` names the effect and gives the reason. When you add an Orison or change its description, change its scenarios in the same change.
+Each Orison has scenarios for its normal form and for its advanced form, in `gametest/src/main/java/orison/gametest/Scenarios.java`. When an effect opens a card selection screen, the scenario clicks the cards in the screen. A scenario checks each effect in the English description of its Orison, in `src/main/resources/orisonResources/localization/eng/UIstrings.json`. If a scenario cannot check an effect, a comment in `Scenarios.java` names the effect and gives the reason. When you add an Orison or change its description, change its scenarios in the same change.
 
-The run script runs the game from a test folder outside the Steam library. Each run starts with empty game and mod profiles in the test folder. Your saves and settings do not change. Set `test_path` to a folder for the tests, for example `../orison-gametest`.
+The run script runs the game from a test folder outside the Steam library. Each run starts with empty game and mod profiles in the test folder. Your saves and settings do not change. Set `test_path` to a folder for the tests, for example `../orison-gametest`. While the tests run, the test mod gives the game its own mouse position and left button after the game reads the real mouse. The real mouse does not change a result, but the cursor can still show its clicks.
 
 1. Build the mod, then the test mod. The test mod compiles against `target/orison.jar`:
 

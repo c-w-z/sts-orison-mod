@@ -3,8 +3,10 @@ package orison.gametest;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.TreeSet;
 import java.util.UUID;
@@ -16,9 +18,13 @@ import com.megacrit.cardcrawl.actions.common.DiscardSpecificCardAction;
 import com.megacrit.cardcrawl.actions.utility.NewQueueCardAction;
 import com.megacrit.cardcrawl.cards.AbstractCard;
 import com.megacrit.cardcrawl.cards.CardGroup;
+import com.megacrit.cardcrawl.cards.red.Anger;
 import com.megacrit.cardcrawl.cards.red.Bash;
+import com.megacrit.cardcrawl.cards.red.Cleave;
 import com.megacrit.cardcrawl.cards.red.Defend_Red;
+import com.megacrit.cardcrawl.cards.red.IronWave;
 import com.megacrit.cardcrawl.cards.red.Strike_Red;
+import com.megacrit.cardcrawl.cards.status.Wound;
 import com.megacrit.cardcrawl.characters.AbstractPlayer;
 import com.megacrit.cardcrawl.core.AbstractCreature;
 import com.megacrit.cardcrawl.dungeons.AbstractDungeon;
@@ -39,8 +45,7 @@ import orison.core.abstracts.AbstractOrison;
 
 /**
  * The scenarios that GameTest plays, in order. The expected results use the default values of v3.4.0, which the
- * Classic preset keeps. Each scenario checks each effect in the English description of its Orison. The scenarios do
- * not check Forging, because its effect opens a card selection screen.
+ * Classic preset keeps. Each scenario checks each effect in the English description of its Orison.
  */
 public final class Scenarios {
 
@@ -57,6 +62,7 @@ public final class Scenarios {
             all.add(drain(adv, x));
             all.add(echo(adv, x, 5 * x));
             all.add(finesse(adv, x));
+            all.addAll(forging(adv));
             all.add(healing(adv, x));
             all.add(insight(adv, x));
             all.add(might(adv, x));
@@ -133,6 +139,137 @@ public final class Scenarios {
                     play(withOrison(s, new Defend_Red()));
                 })
                 .actual(s -> "Draw pile " + signed(player().drawPile.size() - s.getInt("draw")));
+    }
+
+    /**
+     * Forging upgrades cards of the draw pile and the discard pile. When more cards can be upgraded than the Orison
+     * upgrades, the player chooses them in a card selection screen. The scenarios click the cards there. Strike+ and
+     * Wound cannot be upgraded.
+     */
+    private static List<Scenario> forging(boolean adv) {
+        List<Scenario> scenarios = new ArrayList<>();
+        scenarios.add(forging(adv, "Strike+", "Wound", picks(), null, sorted()));
+        // Normal: as many cards as it upgrades. Advanced: fewer cards than it upgrades.
+        scenarios.add(forging(adv, "Strike+", "Wound, Bash", picks(), null, sorted("Bash (discard)")));
+        if (adv)
+            scenarios.add(forging(adv, "Strike+, Bash", "Wound, Anger", picks(), null,
+                    sorted("Bash (draw)", "Anger (discard)")));
+        scenarios.add(forging(adv, "Strike+, Bash, Anger, Cleave, Iron Wave", "Wound",
+                adv ? picks("Anger", "Cleave") : picks("Anger"),
+                sorted("Bash (draw)", "Anger (draw)", "Cleave (draw)", "Iron Wave (draw)"),
+                adv ? sorted("Anger (draw)", "Cleave (draw)") : sorted("Anger (draw)")));
+        scenarios.add(forging(adv, "Strike+, Bash, Anger", "Wound, Cleave, Iron Wave",
+                adv ? picks("Anger", "Iron Wave") : picks("Iron Wave"),
+                sorted("Bash (draw)", "Anger (draw)", "Cleave (discard)", "Iron Wave (discard)"),
+                adv ? sorted("Anger (draw)", "Iron Wave (discard)") : sorted("Iron Wave (discard)")));
+        return scenarios;
+    }
+
+    /**
+     * The cards in alphabetical order, for example "[Anger (draw), Bash (discard)]". The description of Forging does
+     * not give an order of the cards, so the scenarios compare the cards and not their order.
+     */
+    private static String sorted(String... cards) {
+        return sorted(Arrays.asList(cards));
+    }
+
+    private static String sorted(List<String> cards) {
+        List<String> sorted = new ArrayList<>(cards);
+        Collections.sort(sorted);
+        return sorted.toString();
+    }
+
+    /**
+     * @param draw the cards that the step puts into the draw pile, for example "Strike+, Bash"
+     * @param picks the cards to click in the selection screen. Empty when the screen must not open
+     * @param choices the expected cards of the selection screen with their piles, from {@link #sorted}. Null when
+     *            picks is empty
+     * @param upgraded the expected upgraded cards with their piles, from {@link #sorted}
+     */
+    private static Scenario forging(boolean adv, String draw, String discard, List<String> picks, String choices,
+            String upgraded) {
+        // Defend+ cannot be upgraded, so the played card is never a choice. Defend in the hand can be upgraded, so
+        // a choice from the hand shows.
+        String setup = "Defend+ with the Orison and 4 Defend in the hand. Draw pile: " + draw + ". Discard pile: "
+                + discard + ". Play the Defend+"
+                + (picks.isEmpty() ? "" : ". In the selection screen, click " + String.join(", then ", picks));
+        String expected = (picks.isEmpty() ? "" : "Choices " + choices + ", ") + "upgraded " + upgraded;
+        Scenario scenario = new Scenario("common", "Forging", adv, setup, expected)
+                .deck(s -> deck(withOrison(s, upgraded(new Defend_Red())), 4))
+                .step(s -> {
+                    AbstractCard card = find(player().hand, Scenarios::hasOrison);
+                    for (String name : draw.split(", "))
+                        player().drawPile.addToTop(newCard(name));
+                    for (String name : discard.split(", "))
+                        player().discardPile.addToTop(newCard(name));
+                    s.save("upgrades", upgrades());
+                    queue(card);
+                });
+        if (!picks.isEmpty())
+            scenario.onGrid(s -> {
+                List<AbstractCard> grid = AbstractDungeon.gridSelectScreen.targetGroup.group;
+                // Before the clicks, so that an error for a missing choice or a screen that stays open shows them.
+                s.observe("choices", sorted(grid.stream().map(Scenarios::nameAndPile).collect(Collectors.toList())));
+                for (String pick : picks) {
+                    AbstractCard card = grid.stream().filter(c -> c.originalName.equals(pick)).findFirst()
+                            .orElseThrow(() -> new IllegalStateException(pick + " is not a choice"));
+                    Mouse.click(card);
+                }
+            });
+        return scenario.actual(s -> {
+            Map<UUID, Integer> before = s.get("upgrades");
+            List<String> changed = new ArrayList<>();
+            for (CardGroup group : combatGroups())
+                for (AbstractCard c : group.group)
+                    if (c.timesUpgraded > before.getOrDefault(c.uuid, 0))
+                        changed.add(nameAndPile(c));
+            return (picks.isEmpty() ? "" : "Choices " + s.get("choices") + ", ") + "upgraded " + sorted(changed);
+        });
+    }
+
+    private static AbstractCard newCard(String name) {
+        switch (name) {
+            case "Strike+":
+                return upgraded(new Strike_Red());
+            case "Wound":
+                return new Wound();
+            case "Bash":
+                return new Bash();
+            case "Anger":
+                return new Anger();
+            case "Cleave":
+                return new Cleave();
+            case "Iron Wave":
+                return new IronWave();
+            default:
+                throw new IllegalArgumentException("No card " + name);
+        }
+    }
+
+    private static List<String> picks(String... names) {
+        return Arrays.asList(names);
+    }
+
+    private static AbstractCard upgraded(AbstractCard card) {
+        card.upgrade();
+        return card;
+    }
+
+    /** For example "Bash (draw)". The name is the name before an upgrade. */
+    private static String nameAndPile(AbstractCard card) {
+        AbstractPlayer p = player();
+        String pile = p.drawPile.contains(card) ? "draw"
+                : p.discardPile.contains(card) ? "discard" : p.hand.contains(card) ? "hand" : "other";
+        return card.originalName + " (" + pile + ")";
+    }
+
+    /** The number of upgrades of each card in combat. */
+    private static Map<UUID, Integer> upgrades() {
+        Map<UUID, Integer> upgrades = new HashMap<>();
+        for (CardGroup group : combatGroups())
+            for (AbstractCard c : group.group)
+                upgrades.put(c.uuid, c.timesUpgraded);
+        return upgrades;
     }
 
     private static Scenario healing(boolean adv, int hp) {
