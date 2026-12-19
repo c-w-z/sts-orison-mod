@@ -35,8 +35,10 @@ ended before its last step, or the game did not get to its next step in 30 s, fo
 screen stayed open) or absent (the Orison mod has no class for the Orison, for example an Orison
 that a later version added).
 
-The script deletes the report file first. A run that stops early or loads another Orison mod
-leaves no report.
+The script deletes the report file first. When the game exits without a report, loads another
+Orison mod, or plays another suite or other scenarios than the options give, the script leaves no
+report. When the test mod stops the run before its end, for example because the --only Orison has
+no scenario in the suite, the report has the status and the error, and the exit code is 1.
 
 Exit codes:
   0  No scenario failed or had an error.
@@ -190,8 +192,8 @@ if (!samePath(loaded, expected)) fail(`The game loaded another Orison mod: ${res
 // A test mod from before the suites plays the classic suite and writes no suite.
 if (result.suite !== options.suite) fail(`The test mod played the suite ${result.suite}, not ${options.suite}.`, 1);
 // A test mod from before --only plays all scenarios and writes no only.
-const onlyText = (only) => only ?? 'all Orisons';
-if (onlyText(result.only) !== onlyText(options.only))
+const onlyText = (only) => (only == null ? 'all Orisons' : `the Orison ${only}`);
+if ((result.only ?? null) !== (options.only ?? null))
   fail(`The test mod played the scenarios of ${onlyText(result.only)}, not of ${onlyText(options.only)}.`, 1);
 
 const counts = { pass: 0, fail: 0, error: 0, absent: 0 };

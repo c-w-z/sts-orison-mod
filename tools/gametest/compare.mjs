@@ -53,8 +53,8 @@ const other = load(args[1]);
 if (base.report.suite !== other.report.suite)
   fail(`The reports have different suites: ${base.report.suite} and ${other.report.suite}.`);
 // The scenarios of the other Orisons would show as missing.
-const onlyOf = (report) => report.only ?? 'all Orisons';
-if (onlyOf(base.report) !== onlyOf(other.report))
+const onlyOf = (report) => (report.only == null ? 'all Orisons' : `the Orison ${report.only}`);
+if ((base.report.only ?? null) !== (other.report.only ?? null))
   fail(`The reports have scenarios of different Orisons: ${onlyOf(base.report)} and ${onlyOf(other.report)}.`);
 console.log(`Base:  Orison ${base.report.orisonVersion} (${args[0]})`);
 console.log(`Other: Orison ${other.report.orisonVersion} (${args[1]})`);

@@ -69,6 +69,7 @@ public class GameTest implements PostInitializeSubscriber, PostUpdateSubscriber 
     private static final String ENCOUNTER = "3 Cultists";
     /** The number of enemies in ENCOUNTER. */
     static final int ENEMY_COUNT = 3;
+    private static final String STATUS_ERROR = "error";
 
     // The game can show a state for one frame between two actions. A state counts only when it stays.
     private static final int STABLE_FRAMES = 30;
@@ -142,7 +143,7 @@ public class GameTest implements PostInitializeSubscriber, PostUpdateSubscriber 
         } catch (Throwable t) {
             // Without a report, the run script can only wait for its time limit.
             logger.error("The gameplay tests failed", t);
-            finish("error", t.toString());
+            finish(STATUS_ERROR, t.toString());
         }
     }
 
@@ -150,8 +151,8 @@ public class GameTest implements PostInitializeSubscriber, PostUpdateSubscriber 
         switch (step) {
             case START_RUN:
                 if (scenarios.isEmpty()) {
-                    finish("error", "The suite " + suite + " has no scenario of the Orison " + only + ". Give the"
-                            + " simple class name of the Orison, for example Bastion.");
+                    finish(STATUS_ERROR, "The suite " + suite + " has no scenario of the Orison " + only
+                            + ". Give the simple class name of the Orison, for example Bastion.");
                 } else if (stable(CardCrawlGame.mode == GameMode.CHAR_SELECT
                         && CardCrawlGame.mainMenuScreen != null)) {
                     startRun();
