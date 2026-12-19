@@ -67,6 +67,10 @@ public class TextLabel implements ConfigUIElement {
         }
     }
 
+    public float getTextBottom() {
+        return cY - FontHelper.SCP_cardTitleFont_small.getCapHeight() / 2;
+    }
+
     @Override
     public float getHeight() {
         return textHeight;
