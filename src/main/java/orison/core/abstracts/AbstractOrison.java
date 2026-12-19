@@ -131,7 +131,7 @@ public abstract class AbstractOrison extends AbstractCardModifier implements AtS
     }
 
     public void saveRarity(float rarity) {
-        JsonConfig.editOrison(this, data -> data.rarity = rarity);
+        JsonConfig.editOrison(adv ? newInstance(false) : this, data -> data.rarity = rarity);
     }
 
     public boolean canSetUseType() {
