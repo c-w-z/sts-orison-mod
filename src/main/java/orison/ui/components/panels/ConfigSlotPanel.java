@@ -179,9 +179,11 @@ public class ConfigSlotPanel implements ConfigUIElement {
     public void render(SpriteBatch sb) {
         title.render(sb);
         Preset active = JsonConfig.activePreset();
-        FontHelper.renderFontRightAligned(sb, FontHelper.tipBodyFont,
+        FontHelper.renderFontLeft(sb, FontHelper.tipBodyFont,
                 TEXT.get("CURRENT") + TEXT.get(active == null ? "EDITED" : active.name()),
-                right - PADDING, y, Settings.CREAM_COLOR);
+                left, (y - FontHelper.SCP_cardTitleFont_small.getCapHeight() / 2
+                        + rowCenter(0) + ROW_BACKGROUND_HEIGHT / 2) / 2,
+                Settings.CREAM_COLOR);
 
         for (int i = 0; i < PRESETS.length; i++) {
             float cy = rowCenter(i);
