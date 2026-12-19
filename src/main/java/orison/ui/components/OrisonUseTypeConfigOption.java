@@ -77,7 +77,7 @@ public class OrisonUseTypeConfigOption implements ConfigUIElement {
     }
 
     private void prevOption() {
-        index = (index + 1 + types.length) % (types.length);
+        index = (index - 1 + types.length) % (types.length);
         orison.saveUseType(types[index]);
     }
 
