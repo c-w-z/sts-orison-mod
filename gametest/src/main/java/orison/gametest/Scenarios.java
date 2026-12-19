@@ -287,6 +287,8 @@ public final class Scenarios {
         all.add(useLimitPerTurn());
         all.add(useLimitPerCombat());
         all.add(useLimitZero());
+        all.add(useLimit(false, UseType.INFINITE, 1, UseType.INFINITE, 1, 2,
+                "Block +14, +0; next turn: Block +14", "INFINITE").relics(OrisonMod.makeID("AprilTribute")));
         all.add(forgingZero(false));
         all.add(forgingZero(true));
         return all;
@@ -899,18 +901,19 @@ public final class Scenarios {
      */
     private static Scenario useLimitPerTurn() {
         return useLimit(false, UseType.FINITE_TURN, 2, UseType.INFINITE, 5, 3,
-                "Block +7, +7, +0; next turn: Block +7");
+                "Block +7, +7, +0; next turn: Block +7", "FINITE_TURN", 2, 2);
     }
 
     /** The advanced form of Bastion with use type FINITE_BATTLE and use limit 1. */
     private static Scenario useLimitPerCombat() {
         return useLimit(true, UseType.FINITE_TURN, 3, UseType.FINITE_BATTLE, 1, 2,
-                "Block +13, +0; next turn: Block +0");
+                "Block +13, +0; next turn: Block +0", "FINITE_BATTLE", 1, 0);
     }
 
     /** The normal form of Bastion with use limit 0, which disables the Orison. */
     private static Scenario useLimitZero() {
-        return useLimit(false, UseType.INFINITE, 0, UseType.INFINITE, 2, 1, "Block +0; next turn: Block +0");
+        return useLimit(false, UseType.INFINITE, 0, UseType.INFINITE, 2, 1,
+                "Block +0; next turn: Block +0", "DISABLED");
     }
 
     /**
@@ -918,10 +921,10 @@ public final class Scenarios {
      * are 7 for the normal form and 13 for the advanced form.
      */
     private static Scenario useLimit(boolean adv, UseType normalType, int normalLimit, UseType advancedType,
-            int advancedLimit, int plays, String expected) {
+            int advancedLimit, int plays, String expected, String tooltipKey, Object... tooltipValues) {
         Scenario scenario = new Scenario("common", "Bastion", adv,
                 "Play Strike with the Orison " + plays + (plays == 1 ? " time" : " times")
-                        + ", return it to the hand after each play, end the turn and play it once more",
+                        + ", return it to the hand after each play, end the turn, check the tooltip and play it once more",
                 expected)
                 .step(s -> {
                     s.save("blocks", new ArrayList<String>());
@@ -940,11 +943,16 @@ public final class Scenarios {
                     endTurn();
                 })
                 .step(s -> {
+                    AbstractCard card = takeOriginalFromDiscardPile();
+                    player().hand.addToTop(card);
+                    String tooltip = orisonOf(card).additionalTooltips(card).get(0).description;
+                    String suffix = String.format(AbstractOrison.uiStrings.TEXT_DICT.get(tooltipKey), tooltipValues);
+                    s.save("tooltipError", tooltip.endsWith(suffix) ? "" : "; unexpected tooltip: " + tooltip);
                     s.save("block", player().currentBlock);
-                    play(takeOriginalFromDiscardPile());
+                    queue(card);
                 })
                 .actual(s -> "Block " + String.join(", ", s.<List<String>>get("blocks")) + "; next turn: Block "
-                        + signed(player().currentBlock - s.getInt("block")))
+                        + signed(player().currentBlock - s.getInt("block")) + s.get("tooltipError"))
                 .values(ints(7), ints(13))
                 .useLimits(normalType, normalLimit, advancedType, advancedLimit);
     }

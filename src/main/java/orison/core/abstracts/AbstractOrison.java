@@ -96,15 +96,19 @@ public abstract class AbstractOrison extends AbstractCardModifier implements AtS
     public boolean isDisabled() {
         if (AbstractDungeon.player != null && AbstractDungeon.player.hasRelic(AprilTribute.ID) && usesThisTurn >= 1)
             return true;
-        switch (getUseType()) {
-            case INFINITE:
-                return getUseLimit() <= 0;
+        return remainingUses(getUseType(), getUseLimit()) <= 0;
+    }
+
+    private int remainingUses(UseType type, int limit) {
+        switch (type) {
             case FINITE_TURN:
-                return usesThisTurn >= getUseLimit();
+                return limit - usesThisTurn;
             case FINITE_BATTLE:
-                return usesThisBattle >= getUseLimit();
+                return limit - usesThisBattle;
+            case INFINITE:
+                return limit;
             default:
-                return false;
+                throw new AssertionError(type);
         }
     }
 
@@ -287,33 +291,16 @@ public abstract class AbstractOrison extends AbstractCardModifier implements AtS
     }
 
     public String getTotalDescription() {
-        if (!canSetUseType() && getUseType() == UseType.INFINITE)
-            return getDescription();
-
+        UseType type = getUseType();
         String desc = getDescription();
-        int useLimit = getUseLimit();
-        String postfix = "";
-        switch (getUseType()) {
-            case INFINITE:
-                if (useLimit > 0)
-                    postfix = uiStrings.TEXT_DICT.get(UseType.INFINITE.name());
-                else
-                    postfix = uiStrings.TEXT_DICT.get("DISABLED");
-                break;
-            case FINITE_TURN:
-                postfix = String.format(
-                        uiStrings.TEXT_DICT.get(UseType.FINITE_TURN.name()),
-                        useLimit, useLimit - usesThisTurn);
-                break;
-            case FINITE_BATTLE:
-                postfix = String.format(
-                        uiStrings.TEXT_DICT.get(UseType.FINITE_BATTLE.name()),
-                        useLimit, useLimit - usesThisTurn);
-                break;
-            default:
-                break;
-        }
-        return desc + postfix;
+        if (type == UseType.INFINITE && !canSetUseType())
+            return desc;
+
+        int limit = getUseLimit();
+        int remaining = remainingUses(type, limit);
+        if (type == UseType.INFINITE)
+            return desc + uiStrings.TEXT_DICT.get(remaining > 0 ? type.name() : "DISABLED");
+        return desc + String.format(uiStrings.TEXT_DICT.get(type.name()), limit, remaining);
     }
 
     public abstract String getTitle();
