@@ -17,6 +17,10 @@ import com.megacrit.cardcrawl.helpers.input.InputHelper;
 
 import orison.core.configs.JsonConfig;
 import orison.core.configs.JsonConfig.Preset;
+import orison.core.configs.PresetMenu;
+import orison.core.configs.PresetMenu.Action;
+import orison.core.configs.PresetMenu.Column;
+import orison.core.configs.PresetMenu.Detail;
 import orison.core.interfaces.ConfigUIElement;
 import orison.ui.components.TextConfig;
 import orison.ui.components.TextLabel;
@@ -39,14 +43,11 @@ public class ConfigSlotPanel implements ConfigUIElement {
     private final float header;
     private final float left;
     private final float right;
-    private final Hitbox[] apply = new Hitbox[PRESETS.length];
-    private final Hitbox[] save = new Hitbox[PRESETS.length];
-    private final Hitbox confirm = new Hitbox(BUTTON_WIDTH, BUTTON_HEIGHT);
-    private final Hitbox cancel = new Hitbox(BUTTON_WIDTH, BUTTON_HEIGHT);
+    private final PresetMenu menu = JsonConfig.presetMenu();
+    private final Hitbox[] main = new Hitbox[PRESETS.length];
+    private final Hitbox[] side = new Hitbox[PRESETS.length];
     private float y;
     private float targetY;
-    private Preset pending;
-    private boolean overwrite;
 
     public ConfigSlotPanel(float left, float right, float top, Runnable onApply) {
         this.left = left;
@@ -56,9 +57,8 @@ public class ConfigSlotPanel implements ConfigUIElement {
         // The first row background starts one ELEMENT_GAP below the title, like the content below other section titles.
         header = title.getHeight() + OrisonConfigScreen.ELEMENT_GAP - (ROW_HEIGHT - ROW_BACKGROUND_HEIGHT) / 2;
         for (int i = 0; i < PRESETS.length; i++) {
-            apply[i] = new Hitbox(BUTTON_WIDTH, BUTTON_HEIGHT);
-            if (i >= Preset.CUSTOM_1.ordinal())
-                save[i] = new Hitbox(BUTTON_WIDTH, BUTTON_HEIGHT);
+            main[i] = new Hitbox(BUTTON_WIDTH, BUTTON_HEIGHT);
+            side[i] = new Hitbox(BUTTON_WIDTH, BUTTON_HEIGHT);
         }
         y = targetY = top;
         moveHitboxes();
@@ -70,15 +70,16 @@ public class ConfigSlotPanel implements ConfigUIElement {
     }
 
     public boolean isConfirming() {
-        return pending != null;
+        return menu.isConfirming();
     }
 
     public boolean cancelConfirmation() {
-        if (pending == null)
+        if (!menu.cancel())
             return false;
-        pending = null;
-        clear(confirm);
-        clear(cancel);
+        for (int i = 0; i < PRESETS.length; i++) {
+            clear(main[i]);
+            clear(side[i]);
+        }
         return true;
     }
 
@@ -90,22 +91,13 @@ public class ConfigSlotPanel implements ConfigUIElement {
 
     private void moveHitboxes() {
         for (int i = 0; i < PRESETS.length; i++) {
-            apply[i].move(right - PADDING - BUTTON_WIDTH / 2, rowCenter(i));
-            if (save[i] != null)
-                save[i].move(apply[i].cX - BUTTON_WIDTH - PADDING, rowCenter(i));
+            main[i].move(right - PADDING - BUTTON_WIDTH / 2, rowCenter(i));
+            side[i].move(main[i].cX - BUTTON_WIDTH - PADDING, rowCenter(i));
         }
-        if (pending != null)
-            positionConfirmation();
     }
 
     private float rowCenter(int row) {
         return y - header - (row + 0.5F) * ROW_HEIGHT;
-    }
-
-    private void positionConfirmation() {
-        float center = rowCenter(pending.ordinal());
-        confirm.move(right - PADDING - BUTTON_WIDTH / 2, center);
-        cancel.move(confirm.cX - BUTTON_WIDTH - PADDING, center);
     }
 
     @Override
@@ -115,48 +107,22 @@ public class ConfigSlotPanel implements ConfigUIElement {
             y = MathHelper.cardLerpSnap(y, targetY);
             moveHitboxes();
         }
-        if (pending != null) {
-            if (clicked(cancel)) {
-                cancelConfirmation();
-            } else if (clicked(confirm)) {
-                Preset preset = pending;
-                cancelConfirmation();
-                if (overwrite)
-                    JsonConfig.savePreset(preset);
-                else
-                    apply(preset);
-            }
-            return;
-        }
         for (int i = 0; i < PRESETS.length; i++) {
             Preset preset = PRESETS[i];
-            boolean occupied = JsonConfig.hasPreset(preset);
-            if (occupied && JsonConfig.activePreset() != preset && clicked(apply[i])) {
-                if (JsonConfig.hasUnsavedPresetChanges())
-                    confirm(preset, false);
-                else
-                    apply(preset);
-                return;
-            }
-            if (save[i] != null && clicked(occupied ? save[i] : apply[i])) {
-                if (occupied)
-                    confirm(preset, true);
-                else
-                    JsonConfig.savePreset(preset);
-                return;
+            if (!menu.isEnabled(preset))
+                continue;
+            for (Column column : Column.values()) {
+                if (menu.action(preset, column) != null && clicked(hitbox(i, column))) {
+                    if (menu.click(preset, column))
+                        onApply.run();
+                    return;
+                }
             }
         }
     }
 
-    private void apply(Preset preset) {
-        if (JsonConfig.applyPreset(preset))
-            onApply.run();
-    }
-
-    private void confirm(Preset preset, boolean overwrite) {
-        pending = preset;
-        this.overwrite = overwrite;
-        positionConfirmation();
+    private Hitbox hitbox(int row, Column column) {
+        return (column == Column.MAIN ? main : side)[row];
     }
 
     private static boolean clicked(Hitbox hitbox) {
@@ -189,29 +155,23 @@ public class ConfigSlotPanel implements ConfigUIElement {
             TextConfig.renderBackground(sb, left, cy - ROW_BACKGROUND_HEIGHT / 2, right - left, ROW_BACKGROUND_HEIGHT);
             sb.setColor(Color.WHITE);
             Preset preset = PRESETS[i];
-            boolean occupied = JsonConfig.hasPreset(preset);
             FontHelper.renderFontLeft(sb, FontHelper.tipHeaderFont, TEXT.get(preset.name()),
                     left + PADDING, cy + 11F * Settings.scale, Settings.CREAM_COLOR);
-            String detail = pending == preset ? (overwrite ? "CONFIRM_OVERWRITE" : "CONFIRM_REPLACE")
-                    : save[i] == null ? preset.name() + "_DETAIL" : occupied ? "OCCUPIED" : "EMPTY";
-            FontHelper.renderFontLeft(sb, FontHelper.tipBodyFont, TEXT.get(detail),
+            Detail detail = menu.detail(preset);
+            FontHelper.renderFontLeft(sb, FontHelper.tipBodyFont,
+                    TEXT.get(detail == Detail.BUILT_IN ? preset.name() + "_DETAIL" : detail.name()),
                     left + PADDING, cy - 14F * Settings.scale, Settings.CREAM_COLOR);
 
-            if (pending == preset) {
-                button(sb, cancel, "CANCEL", true);
-                button(sb, confirm, "CONFIRM", true);
-            } else {
-                if (save[i] != null) {
-                    Hitbox target = occupied ? save[i] : apply[i];
-                    button(sb, target, occupied ? "OVERWRITE" : "SAVE", pending == null);
-                }
-                if (active == preset) {
-                    FontHelper.renderFontCentered(sb, FontHelper.tipBodyFont, TEXT.get("IN_USE"),
-                            apply[i].cX, apply[i].cY, Settings.GOLD_COLOR);
-                } else if (occupied) {
-                    button(sb, apply[i], "APPLY", pending == null);
-                }
-            }
+            boolean enabled = menu.isEnabled(preset);
+            Action side = menu.action(preset, Column.SIDE);
+            if (side != null)
+                button(sb, this.side[i], side.name(), enabled);
+            Action main = menu.action(preset, Column.MAIN);
+            if (main != null)
+                button(sb, this.main[i], main.name(), enabled);
+            else
+                FontHelper.renderFontCentered(sb, FontHelper.tipBodyFont, TEXT.get("IN_USE"),
+                        this.main[i].cX, this.main[i].cY, Settings.GOLD_COLOR);
         }
     }
 

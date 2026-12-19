@@ -39,10 +39,10 @@ Quote the whole `-D` argument. Without the quotes, PowerShell splits it at the `
 
 Run the build after each change to `src/` or `pom.xml`. Maven runs the JUnit tests and copies `target/orison.jar` into `$steam_path/common/SlayTheSpire/mods/`. Start the game with ModTheSpire to check the change, or run the [gameplay tests](#gameplay-tests).
 
-To test settings migration and preset storage without copying the mod into the game folder, run:
+To test settings migration, preset storage and the preset buttons without copying the mod into the game folder, run:
 
 ```sh
-mvn test "-DSteam.path=$steam_path" -Dtest=SettingsStoreTest
+mvn test "-DSteam.path=$steam_path" "-Dtest=SettingsStoreTest,PresetMenuTest"
 ```
 
 CI does not build the mod, because the build needs the jar files of the game and of the Steam Workshop items.

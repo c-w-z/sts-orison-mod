@@ -59,20 +59,8 @@ public final class JsonConfig {
         return store.activePreset();
     }
 
-    public static boolean hasPreset(Preset preset) {
-        return store.hasPreset(preset);
-    }
-
-    public static boolean hasUnsavedPresetChanges() {
-        return store.hasUnsavedPresetChanges();
-    }
-
-    public static boolean applyPreset(Preset preset) {
-        return store.apply(preset);
-    }
-
-    public static boolean savePreset(Preset preset) {
-        return store.savePreset(preset);
+    public static PresetMenu presetMenu() {
+        return new PresetMenu(store);
     }
 
     public static int background() {
