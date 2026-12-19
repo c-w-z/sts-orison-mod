@@ -19,12 +19,13 @@ import orison.core.configs.JsonConfig;
 import orison.core.configs.JsonConfig.Preset;
 import orison.core.interfaces.ConfigUIElement;
 import orison.ui.components.TextConfig;
+import orison.ui.components.TextLabel;
+import orison.ui.screens.OrisonConfigScreen;
 
 public class ConfigSlotPanel implements ConfigUIElement {
     private static final Map<String, String> TEXT = CardCrawlGame.languagePack
             .getUIString(makeID(ConfigSlotPanel.class.getSimpleName())).TEXT_DICT;
     private static final Preset[] PRESETS = Preset.values();
-    private static final float HEADER = 72F * Settings.scale;
     private static final float ROW_HEIGHT = 66F * Settings.scale;
     private static final float BUTTON_WIDTH = 148F * Settings.scale;
     private static final float BUTTON_HEIGHT = 38F * Settings.scale;
@@ -34,6 +35,8 @@ public class ConfigSlotPanel implements ConfigUIElement {
     private static final Color HOVER = new Color(0.30F, 0.40F, 0.53F, 1F);
 
     private final Runnable onApply;
+    private final TextLabel title;
+    private final float header;
     private final float left;
     private final float right;
     private final Hitbox[] apply = new Hitbox[PRESETS.length];
@@ -49,6 +52,9 @@ public class ConfigSlotPanel implements ConfigUIElement {
         this.left = left;
         this.right = right;
         this.onApply = onApply;
+        title = new TextLabel(left, top, TEXT.get("TITLE"));
+        // The first row background starts one ELEMENT_GAP below the title, like the content below other section titles.
+        header = title.getHeight() + OrisonConfigScreen.ELEMENT_GAP - (ROW_HEIGHT - ROW_BACKGROUND_HEIGHT) / 2;
         for (int i = 0; i < PRESETS.length; i++) {
             apply[i] = new Hitbox(BUTTON_WIDTH, BUTTON_HEIGHT);
             if (i >= Preset.CUSTOM_1.ordinal())
@@ -79,6 +85,7 @@ public class ConfigSlotPanel implements ConfigUIElement {
     @Override
     public void setTargetY(float top) {
         targetY = top;
+        title.setTargetY(top);
     }
 
     private void moveHitboxes() {
@@ -92,7 +99,7 @@ public class ConfigSlotPanel implements ConfigUIElement {
     }
 
     private float rowCenter(int row) {
-        return y - HEADER - (row + 0.5F) * ROW_HEIGHT;
+        return y - header - (row + 0.5F) * ROW_HEIGHT;
     }
 
     private void positionConfirmation() {
@@ -103,6 +110,7 @@ public class ConfigSlotPanel implements ConfigUIElement {
 
     @Override
     public void update() {
+        title.update();
         if (y != targetY) {
             y = MathHelper.cardLerpSnap(y, targetY);
             moveHitboxes();
@@ -169,13 +177,11 @@ public class ConfigSlotPanel implements ConfigUIElement {
 
     @Override
     public void render(SpriteBatch sb) {
-        sb.setColor(Color.WHITE);
-        FontHelper.renderFontLeft(sb, FontHelper.SCP_cardTitleFont_small, TEXT.get("TITLE"),
-                left, y - HEADER / 2, Settings.GOLD_COLOR);
+        title.render(sb);
         Preset active = JsonConfig.activePreset();
         FontHelper.renderFontRightAligned(sb, FontHelper.tipBodyFont,
                 TEXT.get("CURRENT") + TEXT.get(active == null ? "EDITED" : active.name()),
-                right - PADDING, y - HEADER / 2, Settings.CREAM_COLOR);
+                right - PADDING, y, Settings.CREAM_COLOR);
 
         for (int i = 0; i < PRESETS.length; i++) {
             float cy = rowCenter(i);
@@ -229,7 +235,7 @@ public class ConfigSlotPanel implements ConfigUIElement {
 
     @Override
     public float getHeight() {
-        return HEADER + PRESETS.length * ROW_HEIGHT;
+        return header + PRESETS.length * ROW_HEIGHT;
     }
 
     @Override
