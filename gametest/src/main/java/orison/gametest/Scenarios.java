@@ -115,6 +115,7 @@ public final class Scenarios {
 
     // The suite is made when the mod loads, before the game can load a relic class, so the IDs do not come from the
     // relic classes.
+    private static final String APRIL_TRIBUTE = OrisonMod.makeID("AprilTribute");
     private static final String DEUS_EX_MACHINA = OrisonMod.makeID("DeusExMachina");
     private static final String UNSTAINED_CHRONICLE = OrisonMod.makeID("UnstainedChronicle");
 
@@ -287,8 +288,7 @@ public final class Scenarios {
         all.add(useLimitPerTurn());
         all.add(useLimitPerCombat());
         all.add(useLimitZero());
-        all.add(useLimit(false, UseType.INFINITE, 1, UseType.INFINITE, 1, 2,
-                "Block +14, +0; next turn: Block +14", "INFINITE").relics(OrisonMod.makeID("AprilTribute")));
+        all.add(useLimitAprilTribute());
         all.add(forgingZero(false));
         all.add(forgingZero(true));
         return all;
@@ -914,6 +914,12 @@ public final class Scenarios {
     private static Scenario useLimitZero() {
         return useLimit(false, UseType.INFINITE, 0, UseType.INFINITE, 2, 1,
                 "Block +0; next turn: Block +0", "DISABLED");
+    }
+
+    /** AprilTribute doubles Bastion's Block from 7 to 14 but lets it trigger only once per turn. */
+    private static Scenario useLimitAprilTribute() {
+        return useLimit(false, UseType.INFINITE, 1, UseType.INFINITE, 1, 2,
+                "Block +14, +0; next turn: Block +14", "INFINITE").relics(APRIL_TRIBUTE);
     }
 
     /**
