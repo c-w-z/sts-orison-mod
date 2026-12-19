@@ -54,6 +54,8 @@ import orison.core.OrisonMod;
 import orison.core.abstracts.AbstractOrison;
 import orison.core.abstracts.AbstractOrison.UseType;
 import orison.core.abstracts.AbstractOrisonReward;
+import orison.core.interfaces.OrisonExtension;
+import orison.core.rewards.RandomAdvOrisonReward;
 import orison.core.rewards.RandomOrisonReward;
 
 /**
@@ -108,6 +110,7 @@ public final class Scenarios {
         all.add(deusExMachinaNewOrison());
         all.add(deusExMachinaPreviewOrison());
         all.add(deusExMachinaReplacement());
+        all.add(advancedRewardRarity());
         return all;
     }
 
@@ -236,6 +239,52 @@ public final class Scenarios {
                     }
                     s.save("result", "New Orisons " + orisons.size() + ", Advanced " + advanced
                             + ", with the ID of the old Orison " + sameId);
+                })
+                .actual(s -> s.get("result"));
+    }
+
+    /**
+     * The Orison reward that ReEvolution adds after an Elite fight draws from the Advanced pool. It uses the rarity
+     * that the settings screen sets, which is the rarity of the normal form. The scenario puts the rarities back.
+     */
+    private static Scenario advancedRewardRarity() {
+        int cards = 5;
+        String setup = "Rarity: Bastion 1, each other common Orison 0. Deck: " + cards + " Strike. Roll an Advanced"
+                + " Orison reward for " + cards + " cards";
+        String expected = "New Orisons " + cards + ", Bastion " + cards + ", Advanced " + cards;
+        return new Scenario("common", "Bastion", true, setup, expected)
+                .deck(s -> {
+                    List<AbstractCard> deck = new ArrayList<>();
+                    for (int i = 0; i < cards; i++)
+                        deck.add(new Strike_Red());
+                    return deck;
+                })
+                .step(s -> {
+                    String bastion = s.newOrison().id;
+                    List<AbstractOrison> commons = new ArrayList<>();
+                    for (OrisonExtension e : OrisonMod.orisonExtensions)
+                        e.addCommonOrisonsToPool(commons, false);
+                    Map<AbstractOrison, Float> rarities = new HashMap<>();
+                    for (AbstractOrison o : commons)
+                        rarities.put(o, o.getRarity());
+                    try {
+                        for (AbstractOrison o : commons)
+                            o.saveRarity(o.id.equals(bastion) ? 1F : 0F);
+                        List<AbstractOrison> orisons = ReflectionHacks.getPrivate(new RandomAdvOrisonReward(cards),
+                                AbstractOrisonReward.class, "orisons");
+                        int bastions = 0;
+                        int advanced = 0;
+                        for (AbstractOrison o : orisons) {
+                            if (o.id.equals(bastion))
+                                bastions++;
+                            if (o.adv)
+                                advanced++;
+                        }
+                        s.save("result", "New Orisons " + orisons.size() + ", Bastion " + bastions + ", Advanced "
+                                + advanced);
+                    } finally {
+                        rarities.forEach(AbstractOrison::saveRarity);
+                    }
                 })
                 .actual(s -> s.get("result"));
     }
