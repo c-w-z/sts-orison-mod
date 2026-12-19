@@ -24,7 +24,7 @@ public class ConfigSlotPanel implements ConfigUIElement {
     private static final Map<String, String> TEXT = CardCrawlGame.languagePack
             .getUIString(makeID(ConfigSlotPanel.class.getSimpleName())).TEXT_DICT;
     private static final Preset[] PRESETS = Preset.values();
-    private static final float HEADER = 56F * Settings.scale;
+    private static final float HEADER = 72F * Settings.scale;
     private static final float ROW_HEIGHT = 66F * Settings.scale;
     private static final float BUTTON_WIDTH = 148F * Settings.scale;
     private static final float BUTTON_HEIGHT = 38F * Settings.scale;
@@ -170,8 +170,8 @@ public class ConfigSlotPanel implements ConfigUIElement {
     @Override
     public void render(SpriteBatch sb) {
         sb.setColor(Color.WHITE);
-        FontHelper.renderFontLeft(sb, FontHelper.tipHeaderFont, TEXT.get("TITLE"),
-                left + PADDING, y - HEADER / 2, Settings.GOLD_COLOR);
+        FontHelper.renderFontLeft(sb, FontHelper.SCP_cardTitleFont_small, TEXT.get("TITLE"),
+                left, y - HEADER / 2, Settings.GOLD_COLOR);
         Preset active = JsonConfig.activePreset();
         FontHelper.renderFontRightAligned(sb, FontHelper.tipBodyFont,
                 TEXT.get("CURRENT") + TEXT.get(active == null ? "EDITED" : active.name()),
