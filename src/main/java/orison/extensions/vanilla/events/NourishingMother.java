@@ -131,9 +131,10 @@ public class NourishingMother extends AbstractImageEvent {
             oldOrisons.forEach(o -> logger.info("card " + c.cardID + " has orison: " + o.identifier(c)));
 
             if (oldOrisons.isEmpty())
-                CardModifierManager.addModifier(c, new Birth(adv));
+                CardModifierManager.addModifier(c, new Birth(adv).obtain());
             else
-                CardModifierManager.addModifier(c, new ShowOrisonChangeModifier(oldOrisons.get(0), new Birth(adv)));
+                CardModifierManager.addModifier(c,
+                        new ShowOrisonChangeModifier(oldOrisons.get(0), new Birth(adv).obtain()));
         }
 
         return group;
@@ -155,7 +156,7 @@ public class NourishingMother extends AbstractImageEvent {
                 logMetricIgnored(TITLE);
                 return;
             }
-            CardModifierManager.addModifier(cardToAttach, new Birth(adv));
+            CardModifierManager.addModifier(cardToAttach, new Birth(adv).obtain());
             AbstractDungeon.topLevelEffects.add(
                     new ShowCardBrieflyEffect(cardToAttach.makeStatEquivalentCopy(),
                             Settings.WIDTH / 4F, Settings.HEIGHT / 2F));

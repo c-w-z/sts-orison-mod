@@ -60,9 +60,12 @@ public class RandomOrisonReward extends AbstractOrisonReward {
         for (AbstractCard c : withOrisoCards) {
             List<AbstractOrison> oldOrisons = OrisonHelper.getOrisons(c);
             oldOrisons.forEach(o -> logger.info("card " + c.cardID + " has orison: " + o.identifier(c)));
+            // The form of a new Orison can only go up: the roll of the advanced chance below, or Deus Ex Machina
+            // when the player claims the reward. So an Orison with the ID of an old one is a change only if it is
+            // surely Advanced and the old one is normal.
             List<AbstractOrison> newOrisons = OrisonLib.getRandomCommonOrison(adv, 1, false, o -> {
                 for (AbstractOrison old : oldOrisons)
-                    if (old.id.equals(o.id) && old.adv == o.adv)
+                    if (old.id.equals(o.id) && (old.adv || !o.advWhenObtained()))
                         return true;
                 return false;
             });

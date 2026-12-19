@@ -77,13 +77,8 @@ public abstract class AbstractOrison extends AbstractCardModifier implements AtS
         this.id = id;
         this.hasAdv = hasAdv;
         this.hasDisabledImg = hasDisabledImg;
-        if (hasAdv) {
+        if (hasAdv)
             this.adv = adv;
-            if (AbstractDungeon.player != null && AbstractDungeon.player.hasRelic(DeusExMachina.ID)) {
-                logger.info("relic DeusExMachina take effect");
-                this.adv = true;
-            }
-        }
         initializeImages();
     }
 
@@ -219,6 +214,24 @@ public abstract class AbstractOrison extends AbstractCardModifier implements AtS
     protected abstract void takeEffectOnUse(AbstractCard card, AbstractCreature target, UseCardAction action);
 
     public abstract AbstractOrison newInstance(boolean adv);
+
+    /**
+     * Makes this new Orison Advanced if the player has Deus Ex Machina. Call it for each Orison that the player
+     * gets, before the game shows it. A copy or a loaded save keeps the form of the Orison, so the relic does not
+     * change the Orisons that the player had before it.
+     */
+    public AbstractOrison obtain() {
+        if (!adv && advWhenObtained()) {
+            logger.info("relic DeusExMachina take effect");
+            adv = true;
+        }
+        return this;
+    }
+
+    /** True if this Orison is Advanced when the player gets it now. */
+    public boolean advWhenObtained() {
+        return adv || (hasAdv && AbstractDungeon.player != null && AbstractDungeon.player.hasRelic(DeusExMachina.ID));
+    }
 
     public AbstractOrison newInstance() {
         return newInstance(false);

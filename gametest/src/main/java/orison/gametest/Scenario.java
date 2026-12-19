@@ -1,6 +1,8 @@
 package orison.gametest;
 
 import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -33,7 +35,9 @@ public final class Scenario {
         /** The player can choose an option at a rest site. */
         CAMPFIRE("the options of a rest site"),
         /** The option that the player chose at a rest site is done. */
-        REST_DONE("the end of the rest site");
+        REST_DONE("the end of the rest site"),
+        /** The combat rewards show after the player won the combat. The game saves when it shows them. */
+        REWARDS("the combat rewards");
 
         /** The state, for an error result. */
         public final String text;
@@ -63,6 +67,7 @@ public final class Scenario {
     private final FormSettings advancedSettings = new FormSettings();
 
     private Function<Scenario, List<AbstractCard>> deck = s -> Scenarios.defaultDeck();
+    private List<String> relics = Collections.emptyList();
     private final List<Consumer<Scenario>> steps = new ArrayList<>();
     private final List<Wait> waits = new ArrayList<>();
     private Wait resultWait = Wait.PLAYER;
@@ -113,6 +118,19 @@ public final class Scenario {
         return this;
     }
 
+    /**
+     * The IDs of the relics that the player gets after the deck is made, before the combat. GameTest takes them
+     * away before the next scenario makes its deck.
+     */
+    Scenario relics(String... ids) {
+        this.relics = Arrays.asList(ids);
+        return this;
+    }
+
+    public List<String> relics() {
+        return relics;
+    }
+
     Scenario step(Consumer<Scenario> step) {
         steps.add(step);
         waits.add(Wait.PLAYER);
@@ -150,6 +168,13 @@ public final class Scenario {
     Scenario actualAfterRest(Function<Scenario, String> actual) {
         this.actual = actual;
         this.resultWait = Wait.REST_DONE;
+        return this;
+    }
+
+    /** The actual result, read when the combat rewards show, after the game saved. */
+    Scenario actualAtRewards(Function<Scenario, String> actual) {
+        this.actual = actual;
+        this.resultWait = Wait.REWARDS;
         return this;
     }
 

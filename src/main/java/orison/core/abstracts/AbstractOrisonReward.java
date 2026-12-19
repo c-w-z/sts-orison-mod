@@ -43,6 +43,8 @@ public abstract class AbstractOrisonReward extends CustomReward {
 
     @Override
     public boolean claimReward() {
+        // The player can get Deus Ex Machina after the reward rolls its Orisons.
+        orisons.forEach(AbstractOrison::obtain);
         initializeCardsToDisplay();
         if (AbstractDungeon.screen == AbstractDungeon.CurrentScreen.COMBAT_REWARD) {
             AbstractDungeon.cardRewardScreen.customCombatOpen(cardsToDisplay, TEXT[0], true);
