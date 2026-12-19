@@ -72,6 +72,8 @@ Set `test_path` to a folder outside the Steam library, for example `../orison-ga
 
 Exit code 0 means that no scenario failed or had an error. The game log is `$test_path/game.log`. The other parameters and the outcomes are in the `--help` text of the script.
 
+To play only the scenarios of one Orison while you change it, add `--only` and the simple class name of the Orison, for example `--only Bastion`. Then run all scenarios once before you commit.
+
 To compare two builds, run the tests with the jar of each build. Set `base_ref` and `other_ref` to the two tags, commits or branches, for example `v3.4.0` and `origin/<branch>`. Set `base_path` and `other_path` to two empty folders. `-Dmaven.antrun.skip=true` keeps the builds from copying their jars into the game. Run the commands from the root of this clone:
 
 ```sh

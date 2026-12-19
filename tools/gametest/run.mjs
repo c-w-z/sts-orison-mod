@@ -23,6 +23,8 @@ Options:
   --suite <name>       classic: each Orison with the default settings of the build. custom: each
                        Orison with custom values, use types and use limits that the scenarios
                        save as the settings screen does. Default: classic.
+  --only <orison>      Play only the scenarios of this Orison. Give the simple class name of the
+                       Orison, as in the report, for example Bastion. Default: all scenarios.
   --timeout <seconds>  Stop the game after this time. Default: 1200.
 
 Example, with steam_path set to the steamapps folder:
@@ -64,7 +66,7 @@ function parseArgs(argv) {
     suite: 'classic',
     timeout: '1200',
   };
-  const names = new Set(['steam', 'work', 'report', 'orison', 'harness', 'suite', 'timeout']);
+  const names = new Set(['steam', 'work', 'report', 'orison', 'harness', 'suite', 'only', 'timeout']);
   for (let i = 0; i < argv.length; i += 2) {
     const name = argv[i].replace(/^--/, '');
     if (!argv[i].startsWith('--') || !names.has(name) || argv[i + 1] === undefined)
@@ -76,6 +78,7 @@ function parseArgs(argv) {
   const timeout = Number(options.timeout);
   if (!Number.isInteger(timeout) || timeout <= 0) fail('--timeout must be a positive integer.', 2);
   if (!['classic', 'custom'].includes(options.suite)) fail('--suite must be classic or custom.', 2);
+  if (options.only === '') fail('--only must not be empty.', 2);
   return { ...options, timeout };
 }
 
@@ -114,7 +117,7 @@ function copyIfChanged(source, target) {
 // After a crash, ModTheSpire shows the error in a window and does not exit.
 const CRASH_LINE = 'Game crashed.';
 
-function runGame(java, work, report, suite, timeout) {
+function runGame(java, work, report, suite, only, timeout) {
   const logPath = path.join(work, 'game.log');
   const log = fs.openSync(logPath, 'w');
   const child = spawn(java, ['-jar', 'ModTheSpire.jar', '--skip-launcher', '--skip-intro', '--mods', MOD_IDS], {
@@ -124,6 +127,7 @@ function runGame(java, work, report, suite, timeout) {
       LOCALAPPDATA: path.resolve(work, 'localappdata'),
       ORISON_GAMETEST_REPORT: report,
       ORISON_GAMETEST_SUITE: suite,
+      ORISON_GAMETEST_ONLY: only ?? '',
     },
     stdio: ['ignore', log, log],
   });
@@ -171,7 +175,7 @@ for (const [name, source] of Object.entries(mods)) fs.copyFileSync(source, path.
 const gameReport = path.resolve(work, 'report.json');
 fs.rmSync(gameReport, { force: true });
 
-const runError = await runGame(java, work, gameReport, options.suite, options.timeout);
+const runError = await runGame(java, work, gameReport, options.suite, options.only, options.timeout);
 const log = path.resolve(work, 'game.log');
 if (runError) fail(`${runError} The game log is ${log}.`, 1);
 if (!fs.existsSync(gameReport)) fail(`The game exited without a report. The game log is ${log}.`, 1);
@@ -185,6 +189,10 @@ const expected = path.resolve(work, 'mods', 'orison.jar');
 if (!samePath(loaded, expected)) fail(`The game loaded another Orison mod: ${result.orisonJar}. Expected ${expected}.`, 1);
 // A test mod from before the suites plays the classic suite and writes no suite.
 if (result.suite !== options.suite) fail(`The test mod played the suite ${result.suite}, not ${options.suite}.`, 1);
+// A test mod from before --only plays all scenarios and writes no only.
+const onlyText = (only) => only ?? 'all Orisons';
+if (onlyText(result.only) !== onlyText(options.only))
+  fail(`The test mod played the scenarios of ${onlyText(result.only)}, not of ${onlyText(options.only)}.`, 1);
 
 const counts = { pass: 0, fail: 0, error: 0, absent: 0 };
 const unknown = result.results.find((r) => !Object.hasOwn(counts, r.outcome));
@@ -195,7 +203,8 @@ fs.mkdirSync(path.dirname(report), { recursive: true });
 fs.copyFileSync(gameReport, report);
 
 console.log(
-  `Orison ${result.orisonVersion}, suite ${result.suite}, ${result.character}, seed ${result.seed}, ${result.encounter}`,
+  `Orison ${result.orisonVersion}, suite ${result.suite}, scenarios of ${onlyText(result.only)}, ${result.character}, ` +
+    `seed ${result.seed}, ${result.encounter}`,
 );
 for (const r of result.results) {
   counts[r.outcome]++;
