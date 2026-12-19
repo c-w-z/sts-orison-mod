@@ -58,6 +58,8 @@ public class GameTest implements PostInitializeSubscriber, PostUpdateSubscriber 
     public static final String REPORT_ENV = "ORISON_GAMETEST_REPORT";
     /** The suite of {@link Scenarios#suite}. Default: classic. */
     public static final String SUITE_ENV = "ORISON_GAMETEST_SUITE";
+    /** The simple class name of an Orison. The mod plays only the scenarios of this Orison. Default: all. */
+    public static final String ONLY_ENV = "ORISON_GAMETEST_ONLY";
 
     // A fixed seed and character give each build the same run.
     private static final long SEED = 1234567890L;
@@ -67,6 +69,7 @@ public class GameTest implements PostInitializeSubscriber, PostUpdateSubscriber 
     private static final String ENCOUNTER = "3 Cultists";
     /** The number of enemies in ENCOUNTER. */
     static final int ENEMY_COUNT = 3;
+    private static final String STATUS_ERROR = "error";
 
     // The game can show a state for one frame between two actions. A state counts only when it stays.
     private static final int STABLE_FRAMES = 30;
@@ -80,6 +83,8 @@ public class GameTest implements PostInitializeSubscriber, PostUpdateSubscriber 
 
     private final Path reportPath;
     private final String suite;
+    // Null when the mod plays all scenarios of the suite.
+    private final String only;
     private final List<Scenario> scenarios;
     private final List<Map<String, Object>> results = new ArrayList<>();
     private final long deadline = System.nanoTime() + TIME_LIMIT_NANOS;
@@ -94,10 +99,14 @@ public class GameTest implements PostInitializeSubscriber, PostUpdateSubscriber 
     // The relics that the current scenario gave the player.
     private static final List<String> scenarioRelics = new ArrayList<>();
 
-    private GameTest(Path reportPath, String suite) {
+    private GameTest(Path reportPath, String suite, String only) {
         this.reportPath = reportPath;
         this.suite = suite;
-        this.scenarios = Scenarios.suite(suite);
+        this.only = only;
+        this.scenarios = new ArrayList<>();
+        for (Scenario scenario : Scenarios.suite(suite))
+            if (only == null || only.equals(scenario.orison))
+                scenarios.add(scenario);
     }
 
     public static void initialize() {
@@ -107,7 +116,9 @@ public class GameTest implements PostInitializeSubscriber, PostUpdateSubscriber 
             return;
         }
         String suite = System.getenv(SUITE_ENV);
-        BaseMod.subscribe(new GameTest(Paths.get(report), suite == null || suite.isEmpty() ? "classic" : suite));
+        String only = System.getenv(ONLY_ENV);
+        BaseMod.subscribe(new GameTest(Paths.get(report), suite == null || suite.isEmpty() ? "classic" : suite,
+                only == null || only.isEmpty() ? null : only));
         Mouse.enable();
     }
 
@@ -132,14 +143,18 @@ public class GameTest implements PostInitializeSubscriber, PostUpdateSubscriber 
         } catch (Throwable t) {
             // Without a report, the run script can only wait for its time limit.
             logger.error("The gameplay tests failed", t);
-            finish("error", t.toString());
+            finish(STATUS_ERROR, t.toString());
         }
     }
 
     private void update() {
         switch (step) {
             case START_RUN:
-                if (stable(CardCrawlGame.mode == GameMode.CHAR_SELECT && CardCrawlGame.mainMenuScreen != null)) {
+                if (scenarios.isEmpty()) {
+                    finish(STATUS_ERROR, "The suite " + suite + " has no scenario of the Orison " + only
+                            + ". Give the simple class name of the Orison, for example Bastion.");
+                } else if (stable(CardCrawlGame.mode == GameMode.CHAR_SELECT
+                        && CardCrawlGame.mainMenuScreen != null)) {
                     startRun();
                     goTo(Step.WAIT_DUNGEON);
                 }
@@ -433,6 +448,7 @@ public class GameTest implements PostInitializeSubscriber, PostUpdateSubscriber 
         report.put("orisonJar", orison == null || orison.jarURL == null ? null : orison.jarURL.toString());
         report.put("orisonVersion", orison == null || orison.ModVersion == null ? null : orison.ModVersion.toString());
         report.put("suite", suite);
+        report.put("only", only);
         report.put("character", CHARACTER.name());
         report.put("seed", SEED);
         report.put("encounter", ENCOUNTER);
