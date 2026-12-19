@@ -20,7 +20,7 @@
   },
   "${ModID}:DreamOfMedicine": {
     "NAME": "[Covenant] Dream of Medicine",
-    "FLAVOR": "A thousand years ago, flve minutes equaled to forty ounces of fine sand.",
+    "FLAVOR": "A thousand years ago, five minutes equaled forty ounces of fine sand.",
     "DESCRIPTIONS": ["#r(Unfinished)"]
   },
   "${ModID}:LifeDrain": {
