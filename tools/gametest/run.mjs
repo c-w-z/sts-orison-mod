@@ -10,7 +10,7 @@ Plays the gameplay tests of the Orison mod in Slay the Spire and prints the resu
 The script runs the game from a test folder, not from the game folder in the Steam library. The
 game writes its preferences, saves and run history into the test folder. ModTheSpire and the mods
 write their settings into <folder>/localappdata. Each run starts from empty profiles. The game
-runs in a 1280x720 window at 240 frames per second, without vertical sync.
+runs in a 1280x720 window with a frame limit of 240 frames per second, without vertical sync.
 
 Options:
   --steam <steamapps>  The steamapps folder of the Steam library that holds Slay the Spire,
@@ -48,8 +48,8 @@ const MARKER = '.orison-gametest';
 // The folders that the game and ModTheSpire write. The script empties them before each run.
 const PROFILE_DIRS = ['preferences', 'saves', 'runs', 'sendToDevs', 'localappdata'];
 // The lines of info.displayconfig: width, height, frame limit, fullscreen, borderless fullscreen and vertical sync.
-// The test mod waits a number of frames for each state, and the game defaults to 60 frames per second with vertical
-// sync. A higher frame rate shortens each wait. The size is the default size of the game.
+// The test mod waits a number of frames for each state, and the game defaults to a frame limit of 60 frames per second
+// with vertical sync. A higher frame limit shortens each wait. The size is the default size of the game.
 const DISPLAY_CONFIG = ['1280', '720', '240', 'false', 'false', 'false'].join('\n') + '\n';
 const MOD_IDS = 'basemod,stslib,orison,orisongametest';
 
