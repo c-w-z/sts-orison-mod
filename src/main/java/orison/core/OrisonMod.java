@@ -100,6 +100,7 @@ public class OrisonMod implements
 
     public static Settings.GameLanguage[] SupportedLanguages = {
             Settings.GameLanguage.ENG,
+            Settings.GameLanguage.KOR,
             Settings.GameLanguage.ZHS,
             Settings.GameLanguage.ZHT,
     };
