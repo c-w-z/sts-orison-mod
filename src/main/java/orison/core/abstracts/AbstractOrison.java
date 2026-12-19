@@ -124,8 +124,10 @@ public abstract class AbstractOrison extends AbstractCardModifier implements AtS
         return 1.0F;
     }
 
+    /** Both forms use the rarity of the normal form. The settings screen shows the rarity only for that form. */
     public float getRarity() {
-        return JsonConfig.getOrisonData(this).rarity;
+        OrisonData data = JsonConfig.getConfig().getOrisonData(id, false);
+        return data == null ? getDefaultRarity() : data.rarity;
     }
 
     public void saveRarity(float rarity) {
