@@ -8,6 +8,8 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.HashSet;
+import java.util.Set;
 
 import org.junit.Rule;
 import org.junit.Test;
@@ -24,6 +26,73 @@ public class SettingsStoreTest {
     private static final String EVENT = "orison:Event";
 
     @Rule public TemporaryFolder folder = new TemporaryFolder();
+
+    @Test
+    public void everyGlobalSettingSurvivesCopySaveRestartAndPresetRestore() throws IOException {
+        Path file = path("settings.json");
+        JsonConfigData classic = defaults();
+        JsonObject expected = SettingsStore.GSON.toJsonTree(classic).getAsJsonObject();
+        Set<String> keys = new HashSet<>();
+        expected.entrySet().forEach(entry -> {
+            if (entry.getValue().isJsonPrimitive())
+                keys.add(entry.getKey());
+        });
+        SettingsStore store = new SettingsStore(file, classic);
+        store.edit(data -> {
+            for (GlobalSetting setting : GlobalSetting.ALL) {
+                String key = setting.key();
+                assertTrue(key, keys.remove(key));
+                if (setting.isChance()) {
+                    float value = expected.get(key).getAsFloat() == 0.37F ? 0.63F : 0.37F;
+                    expected.addProperty(key, value);
+                    setting.set(data, value);
+                } else {
+                    boolean value = !expected.get(key).getAsBoolean();
+                    expected.addProperty(key, value);
+                    setting.set(data, value);
+                }
+            }
+        });
+        assertTrue("Missing settings: " + keys, keys.isEmpty());
+        assertEquals(expected, SettingsStore.GSON.toJsonTree(store.active().copy()));
+        assertTrue(store.savePreset(Preset.CUSTOM_1));
+        SettingsStore loaded = new SettingsStore(file, classic);
+        assertEquals(expected, SettingsStore.GSON.toJsonTree(loaded.active()));
+        assertTrue(loaded.apply(Preset.CLASSIC));
+        assertTrue(loaded.apply(Preset.CUSTOM_1));
+        assertEquals(expected, SettingsStore.GSON.toJsonTree(loaded.active()));
+    }
+
+    @Test
+    public void loadingClampsEveryChanceInActiveAndSavedSettings() throws IOException {
+        Path file = path("settings.json");
+        JsonConfigData classic = defaults();
+        SettingsStore store = new SettingsStore(file, classic);
+        store.edit(data -> setChances(data, -0.25F));
+        assertTrue(store.savePreset(Preset.CUSTOM_1));
+        store.edit(data -> setChances(data, 1.25F));
+        SettingsStore loaded = new SettingsStore(file, classic);
+        assertChances(loaded.active(), 1F);
+        assertTrue(loaded.apply(Preset.CUSTOM_1));
+        assertChances(loaded.active(), 0F);
+
+        JsonConfigData invalid = classic.copy();
+        setChances(invalid, Float.NaN);
+        invalid.fillDefaults(classic);
+        assertEquals(SettingsStore.GSON.toJsonTree(classic), SettingsStore.GSON.toJsonTree(invalid));
+    }
+
+    private static void setChances(JsonConfigData data, float value) {
+        for (GlobalSetting setting : GlobalSetting.ALL)
+            if (setting.isChance())
+                setting.set(data, value);
+    }
+
+    private static void assertChances(JsonConfigData data, float expected) {
+        for (GlobalSetting setting : GlobalSetting.ALL)
+            if (setting.isChance())
+                assertEquals(setting.key(), expected, setting.chance(data), 0F);
+    }
 
     @Test
     public void appliesCopiesAndKeepsPreferencesSeparateAcrossRestarts() throws IOException {
