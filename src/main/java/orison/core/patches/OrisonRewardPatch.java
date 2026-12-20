@@ -113,7 +113,7 @@ public class OrisonRewardPatch {
 
             if (room instanceof MonsterRoomElite && AbstractDungeon.player.hasRelic(ReEvolution.ID)) {
                 RandomAdvOrisonReward reward2 = new RandomAdvOrisonReward(amount);
-                if (reward.canAddToRewards())
+                if (reward2.canAddToRewards())
                     __instance.rewards.add(reward2);
                 else
                     logger.error("RandomAdvOrisonReward.canAddToRewards() return false, drop second reward failed");
