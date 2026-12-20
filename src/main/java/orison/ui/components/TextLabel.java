@@ -5,7 +5,6 @@ import com.badlogic.gdx.graphics.g2d.SpriteBatch;
 import com.megacrit.cardcrawl.core.Settings;
 import com.megacrit.cardcrawl.helpers.FontHelper;
 import com.megacrit.cardcrawl.helpers.ImageMaster;
-import com.megacrit.cardcrawl.helpers.MathHelper;
 
 import orison.core.interfaces.ConfigUIElement;
 
@@ -15,7 +14,6 @@ public class TextLabel implements ConfigUIElement {
 
     private float x; // 左側x座標
     private float cY; // 中心y座標
-    public float targetY;
 
     private String description;
 
@@ -24,27 +22,21 @@ public class TextLabel implements ConfigUIElement {
 
     private float textHeight;
 
-    public TextLabel(float x, float y, String labal) {
+    public TextLabel(float x, String label) {
         this.x = x;
-        this.cY = y;
-        this.description = labal;
-        if (labal == null)
+        this.description = label;
+        if (label == null)
             this.description = "[Missing Text]";
 
         line_spacing = Settings.BIG_TEXT_MODE ? (40.0F * Settings.scale) : (32.0F * Settings.scale);
         text_max_width = Settings.isMobile ? (1170.0F * Settings.scale) : (1050.0F * Settings.scale);
 
-        textHeight = FontHelper.getSmartHeight(FontHelper.SCP_cardTitleFont_small, labal, text_max_width, line_spacing);
+        textHeight = FontHelper.getSmartHeight(FontHelper.SCP_cardTitleFont_small, label, text_max_width, line_spacing);
     }
 
     @Override
-    public void setTargetY(float targetY) {
-        this.targetY = targetY;
-    }
-
-    @Override
-    public void update() {
-        cY = MathHelper.cardLerpSnap(cY, targetY);
+    public void setY(float y) {
+        cY = y;
     }
 
     @Override
@@ -74,10 +66,5 @@ public class TextLabel implements ConfigUIElement {
     @Override
     public float getHeight() {
         return textHeight;
-    }
-
-    @Override
-    public float getY() {
-        return cY;
     }
 }

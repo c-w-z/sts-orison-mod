@@ -41,9 +41,7 @@ public class CustomRangeSlider implements ConfigUIElement {
     private DecimalFormat df;
     private Consumer<Float> onChange;
 
-    private float targetY;
-
-    public CustomRangeSlider(float x, float y,
+    public CustomRangeSlider(float rightX,
             float initialValue,
             float minValue,
             float maxValue,
@@ -51,7 +49,7 @@ public class CustomRangeSlider implements ConfigUIElement {
             boolean isPercent,
             Consumer<Float> onChange) {
 
-        this.L_X = x;
+        this.L_X = rightX - REAL_W;
         this.BG_X = L_X + 115 * Settings.scale;
 
         this.minValue = minValue;
@@ -63,11 +61,8 @@ public class CustomRangeSlider implements ConfigUIElement {
 
         this.hb = new Hitbox(42.0F * Settings.scale, 38.0F * Settings.scale);
         this.bgHb = new Hitbox(300.0F * Settings.scale, 38.0F * Settings.scale);
-        this.bgHb.move(BG_X, y);
 
         this.x = L_X + SLIDE_W * getNormalizedValue();
-        this.y = y;
-        this.targetY = this.y;
 
         this.df = new DecimalFormat(getPattern(precision, isPercent));
 
@@ -97,9 +92,7 @@ public class CustomRangeSlider implements ConfigUIElement {
 
     @Override
     public void update() {
-        this.y = MathHelper.cardLerpSnap(this.y, this.targetY);
-        this.hb.move(this.x, this.y);
-        this.bgHb.move(BG_X, y);
+        hb.move(x, y);
 
         this.hb.update();
         this.bgHb.update();
@@ -176,8 +169,10 @@ public class CustomRangeSlider implements ConfigUIElement {
     }
 
     @Override
-    public void setTargetY(float targetY) {
-        this.targetY = targetY;
+    public void setY(float y) {
+        this.y = y;
+        bgHb.move(BG_X, y);
+        hb.move(x, y);
     }
 
     public float getValue() {
@@ -187,10 +182,6 @@ public class CustomRangeSlider implements ConfigUIElement {
     public void setValue(float v) {
         this.value = clamp(v, minValue, maxValue);
         this.x = L_X + SLIDE_W * getNormalizedValue();
-    }
-
-    public float getY() {
-        return y;
     }
 
     @Override

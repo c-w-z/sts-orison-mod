@@ -3,10 +3,6 @@ package orison.ui.components;
 import static orison.core.OrisonMod.makeUIPath;
 
 import java.util.function.Supplier;
-import java.util.function.Consumer;
-
-import org.apache.logging.log4j.LogManager;
-import org.apache.logging.log4j.Logger;
 
 import com.badlogic.gdx.graphics.Color;
 import com.badlogic.gdx.graphics.Texture;
@@ -15,13 +11,10 @@ import com.megacrit.cardcrawl.core.Settings;
 import com.megacrit.cardcrawl.helpers.FontHelper;
 import com.megacrit.cardcrawl.helpers.ImageMaster;
 
-import orison.core.abstracts.AbstractOrison.UseType;
 import orison.core.interfaces.ConfigUIElement;
 import orison.utils.TexLoader;
 
 public class TextConfig implements ConfigUIElement {
-
-    private static final Logger logger = LogManager.getLogger(TextConfig.class);
 
     public static final Texture BG_LEFT = TexLoader.getTexture(makeUIPath("TextConfig/left.png"));
     public static final Texture BG_MIDDLE = TexLoader.getTexture(makeUIPath("TextConfig/middle.png"));
@@ -34,7 +27,8 @@ public class TextConfig implements ConfigUIElement {
     public float rightX; // 右側x座標
 
     private String description;
-    private ConfigUIElement option;
+    private final ConfigUIElement option;
+    private float cY;
 
     private static float text_max_width;
     private static float line_spacing;
@@ -43,29 +37,6 @@ public class TextConfig implements ConfigUIElement {
 
     private boolean showBg = true;
     private Supplier<Boolean> showOption = null;
-
-    public TextConfig(float x, float rightX, float y, String label, boolean value, Consumer<Boolean> onChange) {
-        this(x, rightX, y, label);
-        this.option = new CheckBox(rightX - CheckBox.WIDTH / 2, y, value, onChange);
-    }
-
-    public TextConfig(float x, float rightX, float y, String label, float value, Consumer<Float> onChange) {
-        this(x, rightX, y, label);
-        this.option = new HundredPercentSlider(rightX - CustomRangeSlider.REAL_W, y, value, onChange);
-    }
-
-    public TextConfig(float x, float rightX, float y, String label, float value, float min, float max, int precision,
-            boolean isPercent, Consumer<Float> onChange) {
-        this(x, rightX, y, label);
-        this.option = new CustomRangeSlider(
-                rightX - CustomRangeSlider.REAL_W, y,
-                value, min, max, precision, isPercent, onChange);
-    }
-
-    public TextConfig(float x, float rightX, float y, String label, UseType value, Consumer<UseType> onChange) {
-        this(x, rightX, y, label);
-        this.option = new OrisonUseTypeConfigOption(rightX - OrisonUseTypeConfigOption.WIDTH / 2F, y, value, onChange);
-    }
 
     public TextConfig setBg(boolean show) {
         showBg = show;
@@ -77,11 +48,8 @@ public class TextConfig implements ConfigUIElement {
         return this;
     }
 
-    /**
-     * Don't use this constructor, this is just an encapsulation of the same part of
-     * other constructors
-     */
-    public TextConfig(float x, float rightX, float y, String label) {
+    public TextConfig(float x, float rightX, String label, ConfigUIElement option) {
+        this.option = option;
         this.x = x;
         this.rightX = rightX;
         this.description = label;
@@ -95,26 +63,19 @@ public class TextConfig implements ConfigUIElement {
     }
 
     @Override
-    public void setTargetY(float targetY) {
-        if (option != null)
-            option.setTargetY(targetY);
+    public void setY(float y) {
+        cY = y;
+        option.setY(y);
     }
 
     @Override
     public void update() {
-        if (option != null && (showOption == null || showOption.get()))
+        if (showOption == null || showOption.get())
             option.update();
     }
 
     @Override
     public void render(SpriteBatch sb) {
-        float cY;
-        if (option != null)
-            cY = option.getY();
-        else {
-            logger.error("NO Option UI");
-            return;
-        }
         float width = rightX - x;
         float height = getHeight();
         float y = cY - height / 2;
@@ -130,7 +91,7 @@ public class TextConfig implements ConfigUIElement {
                 cY,
                 Settings.CREAM_COLOR);
 
-        if (option != null && (showOption == null || showOption.get()))
+        if (showOption == null || showOption.get())
             option.render(sb);
 
         if (Settings.isDebug || Settings.isInfo) {
@@ -150,15 +111,6 @@ public class TextConfig implements ConfigUIElement {
 
     @Override
     public float getHeight() {
-        if (option != null)
-            return Math.max(textHeight, option.getHeight());
-        return textHeight;
-    }
-
-    @Override
-    public float getY() {
-        if (this.option == null)
-            return 0;
-        return this.option.getY();
+        return Math.max(textHeight, option.getHeight());
     }
 }

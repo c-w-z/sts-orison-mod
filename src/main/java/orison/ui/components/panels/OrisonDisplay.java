@@ -36,7 +36,7 @@ public class OrisonDisplay implements ConfigUIElement {
     private List<AbstractOrison> orisons;
 
     private float drawStartX;
-    private float targetY;
+    private float top;
 
     private List<OrisonUIElement> orisonUIs;
 
@@ -50,66 +50,57 @@ public class OrisonDisplay implements ConfigUIElement {
 
     private boolean first = false;
 
-    public OrisonDisplay(float centerX, float drawStartY, List<AbstractOrison> orisons, boolean first) {
+    public OrisonDisplay(float centerX, List<AbstractOrison> orisons, boolean first) {
         orisonUIs = new ArrayList<OrisonUIElement>();
 
         this.orisons = orisons;
         this.drawStartX = centerX - WIDTH / 2;
-        this.targetY = drawStartY;
         this.first = first;
 
         for (int i = 0; i < orisons.size(); i++) {
             int xIndex = i % ORISONS_PER_LINE;
-            int yIndex = i / ORISONS_PER_LINE;
             float x = drawStartX + OrisonUIElement.SIZE / 2 + xIndex * PAD;
-            float y = drawStartY - OrisonUIElement.SIZE / 2 - yIndex * PAD;
-            orisonUIs.add(new OrisonUIElement(orisons.get(i), x, y));
+            orisonUIs.add(new OrisonUIElement(orisons.get(i), x));
         }
 
         if (first)
             upgradeHb.move(ADV_TOGGLE_CENTER_X, ADV_TOGGLE_CENTER_Y);
     }
 
-    public void open() {
-        hoveredOrison = null;
-    }
-
-    public void updateBeforeScroll() {
-        if (hoveredOrison != null) {
-            CardCrawlGame.cursor.changeType(GameCursor.CursorType.INSPECT);
-            if (InputHelper.justClickedLeft)
-                clickStartedOrison = hoveredOrison;
-            if ((InputHelper.justReleasedClickLeft && clickStartedOrison != null && hoveredOrison != null)
-                    || (hoveredOrison != null && CInputActionSet.select.isJustPressed())) {
-                if (Settings.isControllerMode)
-                    clickStartedOrison = hoveredOrison;
-                InputHelper.justReleasedClickLeft = false;
-                OrisonPopup.instance.open(clickStartedOrison.orison, orisons);
-                clickStartedOrison = null;
-            }
-        } else {
-            clickStartedOrison = null;
-        }
-    }
-
     @Override
     public void update() {
         hoveredOrison = null;
-        for (int i = 0; i < orisonUIs.size(); i++) {
-            int xIndex = i % ORISONS_PER_LINE;
-            int yIndex = i / ORISONS_PER_LINE;
-            orisonUIs.get(i).targetX = drawStartX + OrisonUIElement.SIZE / 2 + xIndex * PAD;
-            orisonUIs.get(i).targetY = targetY - OrisonUIElement.SIZE / 2 - yIndex * PAD;
-            orisonUIs.get(i).update();
-            if (orisonUIs.get(i).hb.hovered)
-                hoveredOrison = orisonUIs.get(i);
+        for (OrisonUIElement icon : orisonUIs) {
+            icon.update();
+            if (icon.hb.hovered)
+                hoveredOrison = icon;
         }
+        if (openClickedOrison())
+            return;
 
         if (first)
             updateUpgradePreview();
 
         if (Settings.isControllerMode && controllerOrison != null)
             CInputHelper.setCursor(controllerOrison.hb);
+    }
+
+    /** Returns true when a click opened the popup. */
+    private boolean openClickedOrison() {
+        if (hoveredOrison == null) {
+            clickStartedOrison = null;
+            return false;
+        }
+        CardCrawlGame.cursor.changeType(GameCursor.CursorType.INSPECT);
+        if (InputHelper.justClickedLeft)
+            clickStartedOrison = hoveredOrison;
+        boolean selected = CInputActionSet.select.isJustPressed();
+        if (!selected && !(InputHelper.justReleasedClickLeft && clickStartedOrison != null))
+            return false;
+        InputHelper.justReleasedClickLeft = false;
+        OrisonPopup.instance.open((selected ? hoveredOrison : clickStartedOrison).orison, orisons);
+        clickStartedOrison = null;
+        return true;
     }
 
     protected void updateUpgradePreview() {
@@ -133,7 +124,7 @@ public class OrisonDisplay implements ConfigUIElement {
 
         if (Settings.isDebug || Settings.isInfo) {
             sb.setColor(Color.RED);
-            sb.draw(ImageMaster.DEBUG_HITBOX_IMG, drawStartX, targetY - getHeight(),
+            sb.draw(ImageMaster.DEBUG_HITBOX_IMG, drawStartX, top - getHeight(),
                     WIDTH, getHeight());
         }
     }
@@ -162,17 +153,16 @@ public class OrisonDisplay implements ConfigUIElement {
     }
 
     @Override
-    public void setTargetY(float targetY) {
-        this.targetY = targetY;
+    public void setY(float top) {
+        this.top = top;
+        for (int i = 0; i < orisonUIs.size(); i++) {
+            int row = i / ORISONS_PER_LINE;
+            orisonUIs.get(i).setY(top - OrisonUIElement.SIZE / 2 - row * PAD);
+        }
     }
 
     @Override
     public float getHeight() {
         return MathUtils.ceil((float) orisonUIs.size() / ORISONS_PER_LINE) * PAD - ORISON_GAP;
-    }
-
-    @Override
-    public float getY() {
-        return targetY;
     }
 }
