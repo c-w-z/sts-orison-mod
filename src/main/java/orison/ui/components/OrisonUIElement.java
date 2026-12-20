@@ -31,25 +31,23 @@ public class OrisonUIElement {
 
     public Hitbox hb;
 
-    public float targetX;
-    public float targetY;
     public float targetDrawScale;
 
-    public OrisonUIElement(AbstractOrison orison, float cX, float cY) {
+    public OrisonUIElement(AbstractOrison orison, float cX) {
         this.orison = orison;
         this.orisonNorm = orison.newInstance(false);
         this.orisonAdv = orison.newInstance(true);
 
-        this.cX = cX * Settings.scale;
-        this.cY = cY * Settings.scale;
+        this.cX = cX;
         this.drawScale = 1F;
 
         this.hb = new Hitbox(SIZE * this.drawScale, SIZE * this.drawScale);
-        this.hb.move(this.cX, this.cY);
-
-        this.targetX = this.cX;
-        this.targetY = this.cY;
         this.targetDrawScale = drawScale;
+    }
+
+    public void setY(float y) {
+        cY = y;
+        hb.move(cX, y);
     }
 
     protected boolean allowUpgradePreview() {
@@ -62,8 +60,6 @@ public class OrisonUIElement {
         else
             orison = orisonNorm;
 
-        this.cX = MathHelper.cardLerpSnap(this.cX, this.targetX);
-        this.cY = MathHelper.cardLerpSnap(this.cY, this.targetY);
         this.hb.resize(SIZE * this.drawScale, SIZE * this.drawScale);
         this.hb.move(this.cX, this.cY);
 

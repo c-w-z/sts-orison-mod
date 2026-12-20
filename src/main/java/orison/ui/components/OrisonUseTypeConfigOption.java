@@ -36,15 +36,12 @@ public class OrisonUseTypeConfigOption implements ConfigUIElement {
 
     private static final UseType[] TYPES = UseType.values();
 
-    public OrisonUseTypeConfigOption(float cX, float cY, UseType value, Consumer<UseType> onChange) {
-        this.cX = cX;
-        this.cY = cY;
+    public OrisonUseTypeConfigOption(float rightX, UseType value, Consumer<UseType> onChange) {
+        this.cX = rightX - WIDTH / 2F;
         this.onChange = onChange;
         this.index = value.ordinal();
         this.prevHb = new Hitbox(70.0F * Settings.scale, 70.0F * Settings.scale);
         this.nextHb = new Hitbox(70.0F * Settings.scale, 70.0F * Settings.scale);
-        this.prevHb.move(cX - WIDTH / 2F + ARROW_WIDTH / 2F + 5F * Settings.xScale, cY);
-        this.nextHb.move(cX + WIDTH / 2F - ARROW_WIDTH / 2F - 5F * Settings.xScale, cY);
     }
 
     @Override
@@ -115,12 +112,10 @@ public class OrisonUseTypeConfigOption implements ConfigUIElement {
     }
 
     @Override
-    public void setTargetY(float targetY) {
-
-    }
-
-    public float getY() {
-        return cY;
+    public void setY(float y) {
+        cY = y;
+        prevHb.move(cX - WIDTH / 2F + ARROW_WIDTH / 2F + 5F * Settings.xScale, y);
+        nextHb.move(cX + WIDTH / 2F - ARROW_WIDTH / 2F - 5F * Settings.xScale, y);
     }
 
     @Override

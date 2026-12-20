@@ -118,8 +118,10 @@ public class OrisonPopup {
 
     private void refreshControls() {
         float top = ORISON_CENTER_Y - OrisonUIElement.SIZE / 2F - 200F * Settings.scale;
-        configsNorm = new OrisonConfigOptionPanel(Settings.WIDTH / 4F, Settings.WIDTH * 3 / 4F, top, orisonNorm);
-        configsAdv = new OrisonConfigOptionPanel(Settings.WIDTH / 4F, Settings.WIDTH * 3 / 4F, top, orisonAdv);
+        configsNorm = new OrisonConfigOptionPanel(Settings.WIDTH / 4F, Settings.WIDTH * 3F / 4F, orisonNorm);
+        configsAdv = new OrisonConfigOptionPanel(Settings.WIDTH / 4F, Settings.WIDTH * 3F / 4F, orisonAdv);
+        configsNorm.setY(top);
+        configsAdv.setY(top);
         setAdv();
     }
 
@@ -144,11 +146,10 @@ public class OrisonPopup {
         hb.update();
         updateArrows();
         updateInput();
+        if (!isOpen)
+            return;
         updateFade();
-        int revision = JsonConfig.revision();
         configs.update();
-        if (revision != JsonConfig.revision() && JsonConfig.hasError())
-            refreshControls();
         if (allowUpgradePreview())
             updateUpgradePreview();
     }

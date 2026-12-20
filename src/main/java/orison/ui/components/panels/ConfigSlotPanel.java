@@ -11,7 +11,6 @@ import com.megacrit.cardcrawl.core.Settings;
 import com.megacrit.cardcrawl.helpers.FontHelper;
 import com.megacrit.cardcrawl.helpers.Hitbox;
 import com.megacrit.cardcrawl.helpers.ImageMaster;
-import com.megacrit.cardcrawl.helpers.MathHelper;
 import com.megacrit.cardcrawl.helpers.controller.CInputActionSet;
 import com.megacrit.cardcrawl.helpers.input.InputHelper;
 
@@ -47,26 +46,18 @@ public class ConfigSlotPanel implements ConfigUIElement {
     private final Hitbox[] main = new Hitbox[PRESETS.length];
     private final Hitbox[] side = new Hitbox[PRESETS.length];
     private float y;
-    private float targetY;
 
-    public ConfigSlotPanel(float left, float right, float top, Runnable onApply) {
+    public ConfigSlotPanel(float left, float right, Runnable onApply) {
         this.left = left;
         this.right = right;
         this.onApply = onApply;
-        title = new TextLabel(left, top, TEXT.get("TITLE"));
+        title = new TextLabel(left, TEXT.get("TITLE"));
         // The first row background starts one ELEMENT_GAP below the title, like the content below other section titles.
         header = title.getHeight() + OrisonConfigScreen.ELEMENT_GAP - (ROW_HEIGHT - ROW_BACKGROUND_HEIGHT) / 2;
         for (int i = 0; i < PRESETS.length; i++) {
             main[i] = new Hitbox(BUTTON_WIDTH, BUTTON_HEIGHT);
             side[i] = new Hitbox(BUTTON_WIDTH, BUTTON_HEIGHT);
         }
-        y = targetY = top;
-        moveHitboxes();
-    }
-
-    @Override
-    public void open() {
-        cancelConfirmation();
     }
 
     public boolean isConfirming() {
@@ -84,12 +75,9 @@ public class ConfigSlotPanel implements ConfigUIElement {
     }
 
     @Override
-    public void setTargetY(float top) {
-        targetY = top;
-        title.setTargetY(top);
-    }
-
-    private void moveHitboxes() {
+    public void setY(float top) {
+        y = top;
+        title.setY(top);
         for (int i = 0; i < PRESETS.length; i++) {
             main[i].move(right - PADDING - BUTTON_WIDTH / 2, rowCenter(i));
             side[i].move(main[i].cX - BUTTON_WIDTH - PADDING, rowCenter(i));
@@ -102,11 +90,6 @@ public class ConfigSlotPanel implements ConfigUIElement {
 
     @Override
     public void update() {
-        title.update();
-        if (y != targetY) {
-            y = MathHelper.cardLerpSnap(y, targetY);
-            moveHitboxes();
-        }
         for (int i = 0; i < PRESETS.length; i++) {
             Preset preset = PRESETS[i];
             if (!menu.isEnabled(preset))
@@ -197,10 +180,5 @@ public class ConfigSlotPanel implements ConfigUIElement {
     @Override
     public float getHeight() {
         return header + PRESETS.length * ROW_HEIGHT;
-    }
-
-    @Override
-    public float getY() {
-        return y;
     }
 }

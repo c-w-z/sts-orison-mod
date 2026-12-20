@@ -9,21 +9,20 @@ import com.megacrit.cardcrawl.core.CardCrawlGame;
 
 import orison.core.configs.JsonConfig;
 import orison.core.configs.JsonConfigData;
-import orison.ui.components.TextConfig;
+import orison.ui.components.CheckBox;
+import orison.ui.components.HundredPercentSlider;
 
 public class GlobalConfigOptionPanel extends ConfigOptionPanel {
     private static final Map<String, String> TEXT = CardCrawlGame.languagePack
             .getUIString(makeID(GlobalConfigOptionPanel.class.getSimpleName())).TEXT_DICT;
 
-    public GlobalConfigOptionPanel(float x, float rightX, float y) {
-        super(x, rightX, y);
-        refresh(y);
+    public GlobalConfigOptionPanel(float x, float rightX) {
+        super(x, rightX);
+        buildRows();
     }
 
-    public void refresh(float top) {
-        scrollables.clear();
-        realHeight = 0;
-        nextYPos = top;
+    @Override
+    protected void buildRows() {
         JsonConfigData d = JsonConfig.getConfig();
         addToggle("CAN_ATTACH_ON_UNPLAYABLE_CARD", d.CAN_ATTACH_ON_UNPLAYABLE_CARD, (s, v) -> s.CAN_ATTACH_ON_UNPLAYABLE_CARD = v);
         addToggle("CAN_ATTACH_ON_STATUS", d.CAN_ATTACH_ON_STATUS, (s, v) -> s.CAN_ATTACH_ON_STATUS = v);
@@ -41,14 +40,13 @@ public class GlobalConfigOptionPanel extends ConfigOptionPanel {
         addToggle("BOSS_DROP_ORISON_LINKED", d.BOSS_DROP_ORISON_LINKED, (s, v) -> s.BOSS_DROP_ORISON_LINKED = v);
         addChance("TREASURE_DROP_ORISON_CHANCE", d.TREASURE_DROP_ORISON_CHANCE, (s, v) -> s.TREASURE_DROP_ORISON_CHANCE = v);
         addChance("TREASURE_DROP_ORISON_ADV_CHANCE", d.TREASURE_DROP_ORISON_ADV_CHANCE, (s, v) -> s.TREASURE_DROP_ORISON_ADV_CHANCE = v);
-        setTargetY(top);
     }
 
     private void addToggle(String key, boolean current, BiConsumer<JsonConfigData, Boolean> set) {
-        addOption(new TextConfig(x, rightX, nextYPos, TEXT.get(key), current, v -> JsonConfig.edit(s -> set.accept(s, v))));
+        addOption(TEXT.get(key), new CheckBox(rightX, current, v -> JsonConfig.edit(s -> set.accept(s, v))));
     }
 
     private void addChance(String key, float current, BiConsumer<JsonConfigData, Float> set) {
-        addOption(new TextConfig(x, rightX, nextYPos, TEXT.get(key), current, v -> JsonConfig.edit(s -> set.accept(s, v))));
+        addOption(TEXT.get(key), new HundredPercentSlider(rightX, current, v -> JsonConfig.edit(s -> set.accept(s, v))));
     }
 }
