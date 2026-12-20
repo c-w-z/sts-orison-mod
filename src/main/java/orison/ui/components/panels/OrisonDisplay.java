@@ -149,8 +149,10 @@ public class OrisonDisplay implements ConfigUIElement {
     @Override
     public void setY(float top) {
         this.top = top;
-        for (int i = 0; i < orisonUIs.size(); i++)
-            orisonUIs.get(i).setY(top - OrisonUIElement.SIZE / 2 - (i / ORISONS_PER_LINE) * PAD);
+        for (int i = 0; i < orisonUIs.size(); i++) {
+            int row = i / ORISONS_PER_LINE;
+            orisonUIs.get(i).setY(top - OrisonUIElement.SIZE / 2 - row * PAD);
+        }
     }
 
     @Override
