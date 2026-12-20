@@ -29,9 +29,9 @@ public final class JsonConfig {
     public static void initialize() {
         JsonConfigData classic = new JsonConfigData();
         for (AbstractOrison orison : OrisonLib.allOrisons) {
-            classic.orisonDataMap.put(orison.id, orison.getDefaultSettings());
+            classic.orisonDataMap.put(orison.id, orison.settings.defaults(false));
             if (orison.hasAdv)
-                classic.advOrisonDataMap.put(orison.id, orison.newInstance(true).getDefaultSettings());
+                classic.advOrisonDataMap.put(orison.id, orison.settings.defaults(true));
         }
         store = new SettingsStore(Paths.get(SpireConfig.makeFilePath(modID, "settings", "json")), classic);
     }
@@ -41,18 +41,13 @@ public final class JsonConfig {
         return store.active();
     }
 
-    public static OrisonData getOrisonData(AbstractOrison orison) {
-        OrisonData data = getConfig().getOrisonData(orison.id, orison.adv);
-        return data == null ? orison.getDefaultSettings() : data;
-    }
-
     public static void edit(Consumer<JsonConfigData> change) {
         store.edit(change);
     }
 
-    public static void editOrison(AbstractOrison orison, Consumer<OrisonData> change) {
-        edit(config -> change.accept((orison.adv ? config.advOrisonDataMap : config.orisonDataMap)
-                .computeIfAbsent(orison.id, id -> orison.getDefaultSettings())));
+    public static void editOrison(AbstractOrison orison, boolean adv, Consumer<OrisonData> change) {
+        edit(config -> change.accept((adv ? config.advOrisonDataMap : config.orisonDataMap)
+                .computeIfAbsent(orison.id, id -> orison.settings.defaults(adv))));
     }
 
     public static Preset activePreset() {

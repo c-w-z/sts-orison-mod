@@ -2,9 +2,6 @@ package orison.extensions.vanilla.orisons.common;
 
 import static orison.core.OrisonMod.makeID;
 
-import java.util.Arrays;
-import java.util.List;
-
 import com.megacrit.cardcrawl.actions.common.GainBlockAction;
 import com.megacrit.cardcrawl.actions.utility.UseCardAction;
 import com.megacrit.cardcrawl.cards.AbstractCard;
@@ -15,10 +12,18 @@ import com.megacrit.cardcrawl.localization.UIStrings;
 
 import basemod.abstracts.AbstractCardModifier.SaveIgnore;
 import orison.core.abstracts.AbstractOrison;
+import orison.core.configs.OrisonSettings;
+import orison.core.configs.OrisonSettings.Uses;
+import orison.core.configs.OrisonSettings.Value;
 
 // 鐵壁
 @SaveIgnore
 public class Bastion extends AbstractOrison {
+
+    public static final class Config {
+        public static final OrisonSettings SETTINGS = OrisonSettings.common(1F, Uses.EDITABLE,
+                new Value(5, 10, 0, 100));
+    }
 
     public static final String ID = makeID(Bastion.class.getSimpleName());
     private static final UIStrings uiStrings = CardCrawlGame.languagePack.getUIString(ID);
@@ -28,7 +33,7 @@ public class Bastion extends AbstractOrison {
     }
 
     public Bastion(boolean adv) {
-        super(ID, true, false, adv);
+        super(ID, Config.SETTINGS, true, false, adv);
     }
 
     @Override
@@ -49,20 +54,5 @@ public class Bastion extends AbstractOrison {
     @Override
     public String getDescription() {
         return String.format(uiStrings.TEXT[2], getModifiedValue(0));
-    }
-
-    /* ========== Configs ========== */
-
-    protected static List<Integer> values = Arrays.asList(5);
-    protected static List<Integer> advValues = Arrays.asList(10);
-
-    @Override
-    public List<Integer> getValueList() {
-        return adv ? advValues : values;
-    }
-
-    @Override
-    public int getValueMaxForConfig(int index) {
-        return 100;
     }
 }

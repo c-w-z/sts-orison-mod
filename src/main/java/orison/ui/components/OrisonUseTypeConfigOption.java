@@ -2,6 +2,8 @@ package orison.ui.components;
 
 import static orison.core.OrisonMod.makeID;
 
+import java.util.function.Consumer;
+
 import com.badlogic.gdx.graphics.Color;
 import com.badlogic.gdx.graphics.g2d.SpriteBatch;
 import com.megacrit.cardcrawl.core.CardCrawlGame;
@@ -12,7 +14,6 @@ import com.megacrit.cardcrawl.helpers.ImageMaster;
 import com.megacrit.cardcrawl.helpers.input.InputHelper;
 import com.megacrit.cardcrawl.localization.UIStrings;
 
-import orison.core.abstracts.AbstractOrison;
 import orison.core.abstracts.AbstractOrison.UseType;
 import orison.core.interfaces.ConfigUIElement;
 
@@ -23,28 +24,23 @@ public class OrisonUseTypeConfigOption implements ConfigUIElement {
     public static final float ARROW_WIDTH = ImageMaster.CF_LEFT_ARROW.getWidth() * Settings.scale;
     public static final float WIDTH = 325 * Settings.scale;
 
-    private AbstractOrison orison;
+    private final Consumer<UseType> onChange;
 
     private Hitbox prevHb;
     private Hitbox nextHb;
 
-    private int index = 0;
+    private int index;
 
     private float cX;
     private float cY;
 
-    UseType[] types = UseType.values();
+    private static final UseType[] TYPES = UseType.values();
 
-    public OrisonUseTypeConfigOption(float cX, float cY, AbstractOrison orison) {
+    public OrisonUseTypeConfigOption(float cX, float cY, UseType value, Consumer<UseType> onChange) {
         this.cX = cX;
         this.cY = cY;
-        this.orison = orison;
-        for (int i = 0; i < types.length; i++) {
-            if (types[i] == orison.getUseType()) {
-                this.index = i;
-                break;
-            }
-        }
+        this.onChange = onChange;
+        this.index = value.ordinal();
         this.prevHb = new Hitbox(70.0F * Settings.scale, 70.0F * Settings.scale);
         this.nextHb = new Hitbox(70.0F * Settings.scale, 70.0F * Settings.scale);
         this.prevHb.move(cX - WIDTH / 2F + ARROW_WIDTH / 2F + 5F * Settings.xScale, cY);
@@ -77,13 +73,13 @@ public class OrisonUseTypeConfigOption implements ConfigUIElement {
     }
 
     private void prevOption() {
-        index = (index - 1 + types.length) % (types.length);
-        orison.saveUseType(types[index]);
+        index = (index - 1 + TYPES.length) % TYPES.length;
+        onChange.accept(TYPES[index]);
     }
 
     private void nextOption() {
-        index = (index + 1) % (types.length);
-        orison.saveUseType(types[index]);
+        index = (index + 1) % TYPES.length;
+        onChange.accept(TYPES[index]);
     }
 
     @Override
@@ -93,7 +89,7 @@ public class OrisonUseTypeConfigOption implements ConfigUIElement {
         FontHelper.renderFontCentered(
                 sb,
                 FontHelper.cardTitleFont,
-                uiStrings.TEXT_DICT.get(types[index].name()),
+                uiStrings.TEXT_DICT.get(TYPES[index].name()),
                 cX,
                 cY,
                 Settings.GOLD_COLOR);

@@ -17,11 +17,19 @@ import basemod.abstracts.AbstractCardModifier.SaveIgnore;
 import basemod.helpers.CardModifierManager;
 import orison.cardmodifiers.RetainModifier;
 import orison.core.abstracts.AbstractOrison;
+import orison.core.configs.OrisonSettings;
+import orison.core.configs.OrisonSettings.Uses;
+import orison.core.configs.OrisonSettings.Value;
 import orison.core.interfaces.OnInitializeDeck;
 
 // 鏡像
 @SaveIgnore
 public class Mirror extends AbstractOrison implements OnInitializeDeck {
+
+    public static final class Config {
+        public static final OrisonSettings SETTINGS = OrisonSettings.common(0.5F, Uses.FIXED_INFINITE,
+                new Value(1, 2));
+    }
 
     public static final String ID = makeID(Mirror.class.getSimpleName());
     private static final UIStrings uiStrings = CardCrawlGame.languagePack.getUIString(ID);
@@ -31,7 +39,7 @@ public class Mirror extends AbstractOrison implements OnInitializeDeck {
     }
 
     public Mirror(boolean adv) {
-        super(ID, true, false, adv);
+        super(ID, Config.SETTINGS, true, false, adv);
     }
 
     @Override
@@ -65,34 +73,4 @@ public class Mirror extends AbstractOrison implements OnInitializeDeck {
 
     @Override
     protected void takeEffectOnUse(AbstractCard card, AbstractCreature target, UseCardAction action) {}
-
-    /* ========== Configs ========== */
-
-    protected static List<Integer> values = Arrays.asList(1);
-    protected static List<Integer> advValues = Arrays.asList(2);
-
-    @Override
-    public List<Integer> getValueList() {
-        return adv ? advValues : values;
-    }
-
-    @Override
-    protected float getDefaultRarity() {
-        return super.getDefaultRarity() / 2F;
-    }
-
-    @Override
-    public UseType getUseType() {
-        return UseType.INFINITE;
-    }
-
-    @Override
-    public boolean canSetUseType() {
-        return false;
-    }
-
-    @Override
-    public boolean canSetUseLimit() {
-        return false;
-    }
 }

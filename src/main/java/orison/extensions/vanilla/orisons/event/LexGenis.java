@@ -1,8 +1,5 @@
 package orison.extensions.vanilla.orisons.event;
 
-import java.util.Arrays;
-import java.util.List;
-
 import com.megacrit.cardcrawl.actions.common.MakeTempCardInHandAction;
 import com.megacrit.cardcrawl.actions.utility.UseCardAction;
 import com.megacrit.cardcrawl.cards.AbstractCard;
@@ -20,11 +17,19 @@ import orison.cardmodifiers.ChangeCostUntilUseModifier;
 import orison.cardmodifiers.EtherealModifier;
 import orison.cardmodifiers.ExhaustModifier;
 import orison.core.abstracts.AbstractOrison;
+import orison.core.configs.OrisonSettings;
+import orison.core.configs.OrisonSettings.Uses;
+import orison.core.configs.OrisonSettings.Value;
 import static orison.utils.Wiz.actB;
 
 // 繁育
 @SaveIgnore
 public class LexGenis extends AbstractOrison {
+
+    public static final class Config {
+        public static final OrisonSettings SETTINGS = OrisonSettings.event(null, Uses.PER_BATTLE,
+                new Value(0, 1));
+    }
 
     public static final String ID = makeID(LexGenis.class.getSimpleName());
     private static final UIStrings uiStrings = CardCrawlGame.languagePack.getUIString(ID);
@@ -34,8 +39,7 @@ public class LexGenis extends AbstractOrison {
     }
 
     public LexGenis(boolean adv) {
-        super(ID, true, false, adv);
-        // eventID = ;
+        super(ID, Config.SETTINGS, true, false, adv);
     }
 
     @Override
@@ -65,30 +69,5 @@ public class LexGenis extends AbstractOrison {
         if (getModifiedValue(0) <= 0)
             return String.format(uiStrings.TEXT[2]);
         return String.format(uiStrings.TEXT[3], getModifiedValue(0));
-    }
-
-    /* ========== Configs ========== */
-
-    protected static List<Integer> values = Arrays.asList(0);
-    protected static List<Integer> advValues = Arrays.asList(1);
-
-    @Override
-    public List<Integer> getValueList() {
-        return adv ? advValues : values;
-    }
-
-    @Override
-    protected float getDefaultRarity() {
-        return 0;
-    }
-
-    @Override
-    public UseType getDefaultUseType() {
-        return UseType.FINITE_BATTLE;
-    }
-
-    @Override
-    public boolean canSetRarity() {
-        return false;
     }
 }

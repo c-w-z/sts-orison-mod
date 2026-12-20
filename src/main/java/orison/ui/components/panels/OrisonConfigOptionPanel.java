@@ -7,7 +7,7 @@ import com.megacrit.cardcrawl.core.CardCrawlGame;
 
 import static orison.core.OrisonMod.makeID;
 import orison.core.abstracts.AbstractOrison;
-import orison.core.abstracts.AbstractOrison.UseType;
+import orison.core.configs.OrisonSettings;
 import orison.core.libs.EventLib;
 import orison.ui.components.TextConfig;
 
@@ -19,39 +19,42 @@ public class OrisonConfigOptionPanel extends ConfigOptionPanel {
     public OrisonConfigOptionPanel(float x, float rightX, float y, AbstractOrison orison) {
         super(x, rightX, y);
 
-        if (orison.eventID != null && !orison.eventID.isEmpty()) {
+        OrisonSettings settings = orison.settings;
+        String eventID = settings.eventID();
+        if (eventID != null) {
             addOption(new TextConfig(x, rightX, nextYPos,
                 configTextDict.get("EventEnable"),
-                EventLib.getEnable(orison.eventID),
-                v -> EventLib.saveEnable(orison.eventID, v))
-                .setBg(false).setShowOption(() -> !orison.adv));
+                EventLib.getEnable(eventID),
+                v -> EventLib.saveEnable(eventID, v))
+                .setBg(false).setShowOption(() -> settings.showEvent(orison.adv)));
         } else {
             addOption(new TextConfig(x, rightX, nextYPos,
                 configTextDict.get("OrisonRarity"),
                 orison.getRarity(),
-                0F, 2F, 1, false,
-                v -> orison.saveRarity(v))
-                .setBg(false).setShowOption(() -> !orison.adv && orison.canSetRarity()));
+                OrisonSettings.MIN_RARITY, OrisonSettings.MAX_RARITY, 1, false,
+                orison::saveRarity)
+                .setBg(false).setShowOption(() -> settings.showRarity(orison.adv)));
         }
 
         addOption(new TextConfig(x, rightX, nextYPos,
                 configTextDict.get("OrisonUseType"),
-                orison).setBg(false).setShowOption(() -> orison.canSetUseType()));
+                orison.getUseType(), orison::saveUseType).setBg(false).setShowOption(settings::showUseType));
 
         addOption(new TextConfig(x, rightX, nextYPos,
                 configTextDict.get("OrisonUseLimit"),
                 orison.getUseLimit(),
-                1, 10, 0, false,
+                OrisonSettings.MIN_LIMIT, OrisonSettings.MAX_LIMIT, 0, false,
                 v -> orison.saveUseLimit(MathUtils.round(v)))
                 .setBg(false)
-                .setShowOption(() -> orison.canSetUseLimit() && orison.getUseType() != UseType.INFINITE));
+                .setShowOption(() -> settings.showUseLimit(orison.getUseType())));
 
-        for (int i = 0; i < orison.getValueCount(); i++) {
+        for (int i = 0; i < settings.values.size(); i++) {
             final int index = i;
+            OrisonSettings.Value value = settings.values.get(i);
             addOption(new TextConfig(x, rightX, nextYPos,
                     String.format(configTextDict.get("OrisonValues"), index + 1),
                     orison.getValue(index),
-                    orison.getValueMinForConfig(index), orison.getValueMaxForConfig(index),
+                    value.min, value.max,
                     0, false,
                     v -> orison.saveValue(index, MathUtils.round(v)))
                     .setBg(false));

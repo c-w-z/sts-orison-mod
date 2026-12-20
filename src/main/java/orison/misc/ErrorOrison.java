@@ -2,9 +2,6 @@ package orison.misc;
 
 import static orison.core.OrisonMod.makeID;
 
-import java.util.ArrayList;
-import java.util.List;
-
 import com.megacrit.cardcrawl.actions.utility.UseCardAction;
 import com.megacrit.cardcrawl.cards.AbstractCard;
 import com.megacrit.cardcrawl.core.AbstractCreature;
@@ -12,10 +9,15 @@ import com.megacrit.cardcrawl.core.AbstractCreature;
 import basemod.AutoAdd;
 import basemod.abstracts.AbstractCardModifier.SaveIgnore;
 import orison.core.abstracts.AbstractOrison;
+import orison.core.configs.OrisonSettings;
 
 @AutoAdd.Ignore
 @SaveIgnore
 public class ErrorOrison extends AbstractOrison {
+
+    public static final class Config {
+        public static final OrisonSettings SETTINGS = OrisonSettings.unavailable();
+    }
 
     public static final String ID = makeID(ErrorOrison.class.getSimpleName());
 
@@ -24,7 +26,7 @@ public class ErrorOrison extends AbstractOrison {
     }
 
     public ErrorOrison(boolean adv) {
-        super(ID, false, false, false);
+        super(ID, Config.SETTINGS, false, false, false);
     }
 
     @Override
@@ -44,24 +46,4 @@ public class ErrorOrison extends AbstractOrison {
 
     @Override
     protected void takeEffectOnUse(AbstractCard card, AbstractCreature target, UseCardAction action) {}
-
-    @Override
-    public List<Integer> getValueList() {
-        return new ArrayList<>();
-    }
-
-    @Override
-    public float getRarity() {
-        return 0;
-    }
-
-    @Override
-    public UseType getUseType() {
-        return UseType.INFINITE;
-    }
-
-    @Override
-    public int getUseLimit() {
-        return -1;
-    }
 }

@@ -2,9 +2,6 @@ package orison.extensions.vanilla.orisons.common;
 
 import static orison.core.OrisonMod.makeID;
 
-import java.util.Arrays;
-import java.util.List;
-
 import com.evacipated.cardcrawl.mod.stslib.actions.common.AllEnemyApplyPowerAction;
 import com.megacrit.cardcrawl.actions.utility.UseCardAction;
 import com.megacrit.cardcrawl.cards.AbstractCard;
@@ -17,10 +14,18 @@ import com.megacrit.cardcrawl.powers.PoisonPower;
 import basemod.abstracts.AbstractCardModifier.SaveIgnore;
 import orison.actions.TriggerAllEnemiesPoisonAction;
 import orison.core.abstracts.AbstractOrison;
+import orison.core.configs.OrisonSettings;
+import orison.core.configs.OrisonSettings.Uses;
+import orison.core.configs.OrisonSettings.Value;
 
 // 毒素
 @SaveIgnore
 public class Toxin extends AbstractOrison {
+
+    public static final class Config {
+        public static final OrisonSettings SETTINGS = OrisonSettings.common(1F, Uses.EDITABLE,
+                new Value(3, 6, 0, 20), new Value(15, 30, 0, 100));
+    }
 
     public static final String ID = makeID(Toxin.class.getSimpleName());
     private static final UIStrings uiStrings = CardCrawlGame.languagePack.getUIString(ID);
@@ -30,7 +35,7 @@ public class Toxin extends AbstractOrison {
     }
 
     public Toxin(boolean adv) {
-        super(ID, true, false, adv);
+        super(ID, Config.SETTINGS, true, false, adv);
     }
 
     @Override
@@ -54,20 +59,5 @@ public class Toxin extends AbstractOrison {
     @Override
     public String getDescription() {
         return String.format(uiStrings.TEXT[2], getModifiedValue(0), getModifiedValue(1));
-    }
-
-    /* ========== Configs ========== */
-
-    protected static List<Integer> values = Arrays.asList(3, 15);
-    protected static List<Integer> advValues = Arrays.asList(6, 30);
-
-    @Override
-    public List<Integer> getValueList() {
-        return adv ? advValues : values;
-    }
-
-    @Override
-    public int getValueMaxForConfig(int index) {
-        return index == 0 ? 20 : 100;
     }
 }
