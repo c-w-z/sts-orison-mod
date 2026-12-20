@@ -75,26 +75,32 @@ public class OrisonDisplay implements ConfigUIElement {
             if (icon.hb.hovered)
                 hoveredOrison = icon;
         }
-        if (hoveredOrison == null) {
-            clickStartedOrison = null;
-        } else {
-            CardCrawlGame.cursor.changeType(GameCursor.CursorType.INSPECT);
-            if (InputHelper.justClickedLeft)
-                clickStartedOrison = hoveredOrison;
-            boolean selected = CInputActionSet.select.isJustPressed();
-            if (selected || (InputHelper.justReleasedClickLeft && clickStartedOrison != null)) {
-                InputHelper.justReleasedClickLeft = false;
-                OrisonPopup.instance.open((selected ? hoveredOrison : clickStartedOrison).orison, orisons);
-                clickStartedOrison = null;
-                return;
-            }
-        }
+        if (openClickedOrison())
+            return;
 
         if (first)
             updateUpgradePreview();
 
         if (Settings.isControllerMode && controllerOrison != null)
             CInputHelper.setCursor(controllerOrison.hb);
+    }
+
+    /** Returns true when a click opened the popup. */
+    private boolean openClickedOrison() {
+        if (hoveredOrison == null) {
+            clickStartedOrison = null;
+            return false;
+        }
+        CardCrawlGame.cursor.changeType(GameCursor.CursorType.INSPECT);
+        if (InputHelper.justClickedLeft)
+            clickStartedOrison = hoveredOrison;
+        boolean selected = CInputActionSet.select.isJustPressed();
+        if (!selected && !(InputHelper.justReleasedClickLeft && clickStartedOrison != null))
+            return false;
+        InputHelper.justReleasedClickLeft = false;
+        OrisonPopup.instance.open((selected ? hoveredOrison : clickStartedOrison).orison, orisons);
+        clickStartedOrison = null;
+        return true;
     }
 
     protected void updateUpgradePreview() {

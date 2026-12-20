@@ -19,20 +19,24 @@ public class SettingsListTest {
             this.height = height;
         }
 
+        @Override
         public float getHeight() {
             return height;
         }
 
+        @Override
         public void setY(float y) {
             this.y = y;
         }
 
+        @Override
         public void update() {
             updates++;
             if (click != null)
                 click.run();
         }
 
+        @Override
         public void render(SpriteBatch sb) {
             throw new AssertionError("Layout and input must not render the row");
         }
