@@ -1,6 +1,5 @@
 package orison.extensions.vanilla.orisons.event;
 
-import java.util.Arrays;
 import java.util.List;
 
 import com.megacrit.cardcrawl.actions.common.DiscardAction;
@@ -19,11 +18,19 @@ import static orison.core.OrisonMod.makeID;
 
 import orison.cardmodifiers.ChangeCostUntilUseModifier;
 import orison.core.abstracts.AbstractOrison;
+import orison.core.configs.OrisonSettings;
+import orison.core.configs.OrisonSettings.Uses;
+import orison.core.configs.OrisonSettings.Value;
 import static orison.utils.Wiz.actB;
 
 // 歡愉
 @SaveIgnore
 public class LexVolis extends AbstractOrison {
+
+    public static final class Config {
+        public static final OrisonSettings SETTINGS = OrisonSettings.event(null, Uses.PER_BATTLE,
+                new Value(0, 1));
+    }
 
     public static final String ID = makeID(LexVolis.class.getSimpleName());
     private static final UIStrings uiStrings = CardCrawlGame.languagePack.getUIString(ID);
@@ -33,8 +40,7 @@ public class LexVolis extends AbstractOrison {
     }
 
     public LexVolis(boolean adv) {
-        super(ID, true, false, adv);
-        // eventID = ;
+        super(ID, Config.SETTINGS, true, false, adv);
     }
 
     @Override
@@ -68,30 +74,5 @@ public class LexVolis extends AbstractOrison {
         if (getModifiedValue(0) <= 0)
             return String.format(uiStrings.TEXT[2]);
         return String.format(uiStrings.TEXT[3], getModifiedValue(0));
-    }
-
-    /* ========== Configs ========== */
-
-    protected static List<Integer> values = Arrays.asList(0);
-    protected static List<Integer> advValues = Arrays.asList(1);
-
-    @Override
-    public List<Integer> getValueList() {
-        return adv ? advValues : values;
-    }
-
-    @Override
-    protected float getDefaultRarity() {
-        return 0;
-    }
-
-    @Override
-    public UseType getDefaultUseType() {
-        return UseType.FINITE_BATTLE;
-    }
-
-    @Override
-    public boolean canSetRarity() {
-        return false;
     }
 }

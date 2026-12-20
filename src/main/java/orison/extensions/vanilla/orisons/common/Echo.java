@@ -19,11 +19,19 @@ import basemod.abstracts.AbstractCardModifier.SaveIgnore;
 import orison.cardmodifiers.ExhaustModifier;
 import orison.cardmodifiers.InnateModifier;
 import orison.core.abstracts.AbstractOrison;
+import orison.core.configs.OrisonSettings;
+import orison.core.configs.OrisonSettings.Uses;
+import orison.core.configs.OrisonSettings.Value;
 import orison.core.interfaces.OnInitializeDeck;
 
 // 回聲
 @SaveIgnore
 public class Echo extends AbstractOrison implements OnInitializeDeck {
+
+    public static final class Config {
+        public static final OrisonSettings SETTINGS = OrisonSettings.common(0.5F, Uses.FIXED_INFINITE,
+                new Value(1, 2), new Value(5, 10, 0, 100));
+    }
 
     public static final String ID = makeID(Echo.class.getSimpleName());
     private static final UIStrings uiStrings = CardCrawlGame.languagePack.getUIString(ID);
@@ -33,7 +41,7 @@ public class Echo extends AbstractOrison implements OnInitializeDeck {
     }
 
     public Echo(boolean adv) {
-        super(ID, true, false, adv);
+        super(ID, Config.SETTINGS, true, false, adv);
     }
 
     @Override
@@ -67,40 +75,5 @@ public class Echo extends AbstractOrison implements OnInitializeDeck {
     @Override
     public String getDescription() {
         return String.format(uiStrings.TEXT[2], getModifiedValue(0), getModifiedValue(1));
-    }
-
-    /* ========== Configs ========== */
-
-    protected static List<Integer> values = Arrays.asList(1, 5);
-    protected static List<Integer> advValues = Arrays.asList(2, 10);
-
-    @Override
-    public List<Integer> getValueList() {
-        return adv ? advValues : values;
-    }
-
-    @Override
-    protected float getDefaultRarity() {
-        return super.getDefaultRarity() / 2F;
-    }
-
-    @Override
-    public UseType getUseType() {
-        return UseType.INFINITE;
-    }
-
-    @Override
-    public boolean canSetUseType() {
-        return false;
-    }
-
-    @Override
-    public boolean canSetUseLimit() {
-        return false;
-    }
-
-    @Override
-    public int getValueMaxForConfig(int index) {
-        return index == 0 ? 10 : 100;
     }
 }

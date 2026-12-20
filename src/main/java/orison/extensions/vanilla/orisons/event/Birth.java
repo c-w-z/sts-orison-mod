@@ -21,12 +21,20 @@ import orison.cardmodifiers.PrepareModifier;
 import orison.cardmodifiers.RetainModifier;
 import static orison.core.OrisonMod.makeID;
 import orison.core.abstracts.AbstractOrison;
+import orison.core.configs.OrisonSettings;
+import orison.core.configs.OrisonSettings.Uses;
+import orison.core.configs.OrisonSettings.Value;
 import orison.core.interfaces.OnInitializeDeck;
 import orison.extensions.vanilla.events.NourishingMother;
 
 // 孕育
 @SaveIgnore
 public class Birth extends AbstractOrison implements OnInitializeDeck {
+
+    public static final class Config {
+        public static final OrisonSettings SETTINGS = OrisonSettings.event(() -> NourishingMother.ID, Uses.FIXED_INFINITE,
+                new Value(1, 1), new Value(0, 1));
+    }
 
     public static final String ID = makeID(Birth.class.getSimpleName());
     private static final UIStrings uiStrings = CardCrawlGame.languagePack.getUIString(ID);
@@ -36,9 +44,8 @@ public class Birth extends AbstractOrison implements OnInitializeDeck {
     }
 
     public Birth(boolean adv) {
-        super(ID, true, false, adv);
+        super(ID, Config.SETTINGS, true, false, adv);
         priority = -1;
-        eventID = NourishingMother.ID;
     }
 
     @Override
@@ -78,40 +85,5 @@ public class Birth extends AbstractOrison implements OnInitializeDeck {
         if (prepare <= 0)
             return String.format(uiStrings.TEXT[2], getModifiedValue(0));
         return String.format(uiStrings.TEXT[3], prepare, getModifiedValue(0), prepare);
-    }
-
-    /* ========== Configs ========== */
-
-    protected static List<Integer> values = Arrays.asList(1, 0);
-    protected static List<Integer> advValues = Arrays.asList(1, 1);
-
-    @Override
-    public List<Integer> getValueList() {
-        return adv ? advValues : values;
-    }
-
-    @Override
-    protected float getDefaultRarity() {
-        return 0;
-    }
-
-    @Override
-    public UseType getUseType() {
-        return UseType.INFINITE;
-    }
-
-    @Override
-    public boolean canSetRarity() {
-        return false;
-    }
-
-    @Override
-    public boolean canSetUseType() {
-        return false;
-    }
-
-    @Override
-    public boolean canSetUseLimit() {
-        return false;
     }
 }

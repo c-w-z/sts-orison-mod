@@ -221,17 +221,18 @@ public final class Scenario {
         FormSettings form = advanced ? advancedSettings : normalSettings;
         if (form.values == null && form.useType == null)
             return;
-        AbstractOrison settings = newOrison(advanced);
+        AbstractOrison orison = newOrison(advanced);
         if (form.values != null) {
-            if (settings.getValueCount() != form.values.size())
+            int count = orison.settings.values.size();
+            if (count != form.values.size())
                 throw new IllegalStateException(
-                        "The Orison has " + settings.getValueCount() + " values, the scenario sets " + form.values.size());
+                        "The Orison has " + count + " values, the scenario sets " + form.values.size());
             for (int i = 0; i < form.values.size(); i++)
-                settings.saveValue(i, form.values.get(i));
+                orison.saveValue(i, form.values.get(i));
         }
         if (form.useType != null) {
-            settings.saveUseType(form.useType);
-            settings.saveUseLimit(form.useLimit);
+            orison.saveUseType(form.useType);
+            orison.saveUseLimit(form.useLimit);
         }
     }
 

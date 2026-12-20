@@ -31,7 +31,7 @@ import static orison.core.OrisonMod.makeOrisonPath;
 
 import orison.core.configs.JsonConfig;
 import orison.core.configs.JsonConfigData;
-import orison.core.configs.JsonConfigData.OrisonData;
+import orison.core.configs.OrisonSettings;
 import orison.core.interfaces.AtStartOfTurnModifier;
 import orison.core.relics.AprilTribute;
 import orison.core.relics.DeusExMachina;
@@ -50,8 +50,6 @@ public abstract class AbstractOrison extends AbstractCardModifier implements AtS
     public static final UIStrings uiStrings = CardCrawlGame.languagePack
             .getUIString(makeID(AbstractOrison.class.getSimpleName()));
 
-    public static final float DEFAULT_RARITY = 100F;
-
     public enum UseType {
         INFINITE,
         FINITE_TURN,
@@ -68,13 +66,14 @@ public abstract class AbstractOrison extends AbstractCardModifier implements AtS
     protected Texture disabledImage = null;
     protected Texture advDisabledImage = null;
 
-    public String eventID = null;
+    public final OrisonSettings settings;
 
     protected int usesThisTurn = 0;
     protected int usesThisBattle = 0;
 
-    public AbstractOrison(String id, boolean hasAdv, boolean hasDisabledImg, boolean adv) {
+    protected AbstractOrison(String id, OrisonSettings settings, boolean hasAdv, boolean hasDisabledImg, boolean adv) {
         this.id = id;
+        this.settings = settings;
         this.hasAdv = hasAdv;
         this.hasDisabledImg = hasDisabledImg;
         if (hasAdv)
@@ -112,80 +111,36 @@ public abstract class AbstractOrison extends AbstractCardModifier implements AtS
         }
     }
 
-    public OrisonData getDefaultSettings() {
-        return new OrisonData(new ArrayList<>(getValueList()), getDefaultUseType(), getDefaultUseLimit(), getDefaultRarity());
+    public final float getRarity() {
+        return settings.rarity(JsonConfig.getConfig(), id);
     }
 
-    public boolean canSetRarity() {
-        return true;
+    public final void saveRarity(float rarity) {
+        JsonConfig.editOrison(this, false, data -> data.rarity = rarity);
     }
 
-    protected float getDefaultRarity() {
-        return 1.0F;
+    public final UseType getUseType() {
+        return settings.useType(JsonConfig.getConfig(), id, adv);
     }
 
-    /** Both forms use the rarity of the normal form. The settings screen shows the rarity only for that form. */
-    public float getRarity() {
-        OrisonData data = JsonConfig.getConfig().getOrisonData(id, false);
-        return data == null ? getDefaultRarity() : data.rarity;
+    public final void saveUseType(UseType newType) {
+        JsonConfig.editOrison(this, adv, data -> data.useType = newType);
     }
 
-    public void saveRarity(float rarity) {
-        JsonConfig.editOrison(adv ? newInstance(false) : this, data -> data.rarity = rarity);
+    public final int getUseLimit() {
+        return settings.useLimit(JsonConfig.getConfig(), id, adv);
     }
 
-    public boolean canSetUseType() {
-        return true;
+    public final void saveUseLimit(int newUses) {
+        JsonConfig.editOrison(this, adv, data -> data.useLimit = newUses);
     }
 
-    protected UseType getDefaultUseType() {
-        return UseType.INFINITE;
+    public final int getValue(int index) {
+        return settings.value(JsonConfig.getConfig(), id, adv, index);
     }
 
-    public UseType getUseType() {
-        return JsonConfig.getOrisonData(this).useType;
-    }
-
-    public void saveUseType(UseType newType) {
-        JsonConfig.editOrison(this, data -> data.useType = newType);
-    }
-
-    public boolean canSetUseLimit() {
-        return true;
-    }
-
-    protected int getDefaultUseLimit() {
-        return 1;
-    }
-
-    public int getUseLimit() {
-        return JsonConfig.getOrisonData(this).useLimit;
-    }
-
-    public void saveUseLimit(int newUses) {
-        JsonConfig.editOrison(this, data -> data.useLimit = newUses);
-    }
-
-    public abstract List<Integer> getValueList();
-
-    public int getValueCount() {
-        return getValueList().size();
-    }
-
-    public int getValueMinForConfig(int index) {
-        return 0;
-    }
-
-    public int getValueMaxForConfig(int index) {
-        return 10;
-    }
-
-    public int getValue(int index) {
-        return JsonConfig.getOrisonData(this).values.get(index);
-    }
-
-    public void saveValue(int index, int newVal) {
-        JsonConfig.editOrison(this, data -> data.values.set(index, newVal));
+    public final void saveValue(int index, int newVal) {
+        JsonConfig.editOrison(this, adv, data -> data.values.set(index, newVal));
     }
 
     public int getModifiedValue(int index) {
@@ -295,7 +250,7 @@ public abstract class AbstractOrison extends AbstractCardModifier implements AtS
     public String getTotalDescription() {
         UseType type = getUseType();
         String desc = getDescription();
-        if (type == UseType.INFINITE && !canSetUseType())
+        if (!settings.showUseSummary())
             return desc;
 
         int limit = getUseLimit();

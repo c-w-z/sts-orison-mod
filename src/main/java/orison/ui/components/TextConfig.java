@@ -15,7 +15,7 @@ import com.megacrit.cardcrawl.core.Settings;
 import com.megacrit.cardcrawl.helpers.FontHelper;
 import com.megacrit.cardcrawl.helpers.ImageMaster;
 
-import orison.core.abstracts.AbstractOrison;
+import orison.core.abstracts.AbstractOrison.UseType;
 import orison.core.interfaces.ConfigUIElement;
 import orison.utils.TexLoader;
 
@@ -62,9 +62,9 @@ public class TextConfig implements ConfigUIElement {
                 value, min, max, precision, isPercent, onChange);
     }
 
-    public TextConfig(float x, float rightX, float y, String label, AbstractOrison orison) {
+    public TextConfig(float x, float rightX, float y, String label, UseType value, Consumer<UseType> onChange) {
         this(x, rightX, y, label);
-        this.option = new OrisonUseTypeConfigOption(rightX - OrisonUseTypeConfigOption.WIDTH / 2F, y, orison);
+        this.option = new OrisonUseTypeConfigOption(rightX - OrisonUseTypeConfigOption.WIDTH / 2F, y, value, onChange);
     }
 
     public TextConfig setBg(boolean show) {
