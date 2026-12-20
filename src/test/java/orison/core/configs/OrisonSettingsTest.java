@@ -92,6 +92,23 @@ public class OrisonSettingsTest {
     }
 
     @Test
+    public void popupKeepsNonDefaultSliderRanges() {
+        assertRange(Bastion.Config.SETTINGS.values.get(0), 0, 100);
+        assertRange(Echo.Config.SETTINGS.values.get(1), 0, 100);
+        assertRange(Forging.Config.SETTINGS.values.get(0), 0, 20);
+        assertRange(Healing.Config.SETTINGS.values.get(0), 0, 20);
+        assertRange(Spike.Config.SETTINGS.values.get(0), 0, 20);
+        assertRange(Spike.Config.SETTINGS.values.get(1), 0, 100);
+        assertRange(Toxin.Config.SETTINGS.values.get(0), 0, 20);
+        assertRange(Toxin.Config.SETTINGS.values.get(1), 0, 100);
+    }
+
+    private static void assertRange(OrisonSettings.Value value, int min, int max) {
+        assertEquals(min, value.min);
+        assertEquals(max, value.max);
+    }
+
+    @Test
     public void popupUsesTheSameRestrictionsAsGameplay() {
         for (OrisonSettings settings : Arrays.asList(Echo.Config.SETTINGS, Mirror.Config.SETTINGS,
                 Prepare.Config.SETTINGS, Birth.Config.SETTINGS)) {
