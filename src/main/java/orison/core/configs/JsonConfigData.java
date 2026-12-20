@@ -9,24 +9,39 @@ import orison.core.abstracts.AbstractOrison.UseType;
 
 public class JsonConfigData {
 
+    @GlobalSetting.Definition(order = 10)
     public boolean CAN_ATTACH_ON_UNPLAYABLE_CARD = false;
+    @GlobalSetting.Definition(order = 20)
     public boolean CAN_ATTACH_ON_STATUS = false;
+    @GlobalSetting.Definition(order = 30)
     public boolean CAN_ATTACH_ON_CURSE = false;
+    @GlobalSetting.Definition(order = 40)
     public boolean CAN_ATTACH_ON_COLORLESS = true;
 
+    @GlobalSetting.Definition(order = 50, balanced = 0.15F)
     public float MONSTER_DROP_ORISON_CHANCE = 0.25F;
+    @GlobalSetting.Definition(order = 60)
     public float MONSTER_DROP_ORISON_ADV_CHANCE = 0F;
+    @GlobalSetting.Definition(order = 70)
     public boolean MONSTER_DROP_ORISON_LINKED = true;
 
+    @GlobalSetting.Definition(order = 80, balanced = 0.75F)
     public float ELITE_DROP_ORISON_CHANCE = 1F;
+    @GlobalSetting.Definition(order = 90, balanced = 0.25F)
     public float ELITE_DROP_ORISON_ADV_CHANCE = 0.5F;
+    @GlobalSetting.Definition(order = 100)
     public boolean ELITE_DROP_ORISON_LINKED = true;
 
+    @GlobalSetting.Definition(order = 110)
     public float BOSS_DROP_ORISON_CHANCE = 1F;
+    @GlobalSetting.Definition(order = 120, balanced = 0.50F)
     public float BOSS_DROP_ORISON_ADV_CHANCE = 1F;
+    @GlobalSetting.Definition(order = 130)
     public boolean BOSS_DROP_ORISON_LINKED = false;
 
+    @GlobalSetting.Definition(order = 140, balanced = 0.75F)
     public float TREASURE_DROP_ORISON_CHANCE = 1F;
+    @GlobalSetting.Definition(order = 150, balanced = 0.15F)
     public float TREASURE_DROP_ORISON_ADV_CHANCE = 0.25F;
 
     public Map<String, Boolean> eventEnabledMap = new HashMap<>();
@@ -58,25 +73,8 @@ public class JsonConfigData {
 
     public JsonConfigData copy() {
         JsonConfigData newConfig = new JsonConfigData();
-        newConfig.CAN_ATTACH_ON_UNPLAYABLE_CARD = CAN_ATTACH_ON_UNPLAYABLE_CARD;
-        newConfig.CAN_ATTACH_ON_STATUS = CAN_ATTACH_ON_STATUS;
-        newConfig.CAN_ATTACH_ON_CURSE = CAN_ATTACH_ON_CURSE;
-        newConfig.CAN_ATTACH_ON_COLORLESS = CAN_ATTACH_ON_COLORLESS;
-
-        newConfig.MONSTER_DROP_ORISON_CHANCE = MONSTER_DROP_ORISON_CHANCE;
-        newConfig.MONSTER_DROP_ORISON_ADV_CHANCE = MONSTER_DROP_ORISON_ADV_CHANCE;
-        newConfig.MONSTER_DROP_ORISON_LINKED = MONSTER_DROP_ORISON_LINKED;
-
-        newConfig.ELITE_DROP_ORISON_CHANCE = ELITE_DROP_ORISON_CHANCE;
-        newConfig.ELITE_DROP_ORISON_ADV_CHANCE = ELITE_DROP_ORISON_ADV_CHANCE;
-        newConfig.ELITE_DROP_ORISON_LINKED = ELITE_DROP_ORISON_LINKED;
-
-        newConfig.BOSS_DROP_ORISON_CHANCE = BOSS_DROP_ORISON_CHANCE;
-        newConfig.BOSS_DROP_ORISON_ADV_CHANCE = BOSS_DROP_ORISON_ADV_CHANCE;
-        newConfig.BOSS_DROP_ORISON_LINKED = BOSS_DROP_ORISON_LINKED;
-
-        newConfig.TREASURE_DROP_ORISON_CHANCE = TREASURE_DROP_ORISON_CHANCE;
-        newConfig.TREASURE_DROP_ORISON_ADV_CHANCE = TREASURE_DROP_ORISON_ADV_CHANCE;
+        for (GlobalSetting setting : GlobalSetting.all())
+            setting.copy(this, newConfig);
 
         newConfig.eventEnabledMap = new HashMap<>(this.eventEnabledMap);
 
@@ -104,18 +102,8 @@ public class JsonConfigData {
         advOrisonDataMap = fillDefaults(advOrisonDataMap, defaults.advOrisonDataMap);
         normalizeEvents();
 
-        MONSTER_DROP_ORISON_CHANCE = chance(MONSTER_DROP_ORISON_CHANCE, defaults.MONSTER_DROP_ORISON_CHANCE);
-        MONSTER_DROP_ORISON_ADV_CHANCE = chance(MONSTER_DROP_ORISON_ADV_CHANCE, defaults.MONSTER_DROP_ORISON_ADV_CHANCE);
-        ELITE_DROP_ORISON_CHANCE = chance(ELITE_DROP_ORISON_CHANCE, defaults.ELITE_DROP_ORISON_CHANCE);
-        ELITE_DROP_ORISON_ADV_CHANCE = chance(ELITE_DROP_ORISON_ADV_CHANCE, defaults.ELITE_DROP_ORISON_ADV_CHANCE);
-        BOSS_DROP_ORISON_CHANCE = chance(BOSS_DROP_ORISON_CHANCE, defaults.BOSS_DROP_ORISON_CHANCE);
-        BOSS_DROP_ORISON_ADV_CHANCE = chance(BOSS_DROP_ORISON_ADV_CHANCE, defaults.BOSS_DROP_ORISON_ADV_CHANCE);
-        TREASURE_DROP_ORISON_CHANCE = chance(TREASURE_DROP_ORISON_CHANCE, defaults.TREASURE_DROP_ORISON_CHANCE);
-        TREASURE_DROP_ORISON_ADV_CHANCE = chance(TREASURE_DROP_ORISON_ADV_CHANCE, defaults.TREASURE_DROP_ORISON_ADV_CHANCE);
-    }
-
-    private static float chance(float value, float fallback) {
-        return Float.isFinite(value) ? Math.max(0F, Math.min(1F, value)) : fallback;
+        for (GlobalSetting setting : GlobalSetting.all())
+            setting.normalize(this, defaults);
     }
 
     private static Map<String, OrisonData> fillDefaults(Map<String, OrisonData> values, Map<String, OrisonData> defaults) {

@@ -36,12 +36,8 @@ final class SettingsStore {
         this.file = file;
         this.classic = classic;
         balanced = classic.copy();
-        balanced.MONSTER_DROP_ORISON_CHANCE = 0.15F;
-        balanced.ELITE_DROP_ORISON_CHANCE = 0.75F;
-        balanced.ELITE_DROP_ORISON_ADV_CHANCE = 0.25F;
-        balanced.BOSS_DROP_ORISON_ADV_CHANCE = 0.50F;
-        balanced.TREASURE_DROP_ORISON_CHANCE = 0.75F;
-        balanced.TREASURE_DROP_ORISON_ADV_CHANCE = 0.15F;
+        for (GlobalSetting setting : GlobalSetting.all())
+            setting.applyBalanced(balanced);
         state = new Snapshot(classic.copy(), Preset.CLASSIC, new JsonConfigData[2], 0);
 
         try (Reader reader = Files.newBufferedReader(file, StandardCharsets.UTF_8)) {
