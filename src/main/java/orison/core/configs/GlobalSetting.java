@@ -10,33 +10,37 @@ import java.util.Collections;
 import java.util.List;
 import java.util.TreeMap;
 
-/** The public fields keep their Gson keys and remain readable by other mods. */
+/** Other mods can read the public fields of {@link JsonConfigData} directly. Gson uses the field names as keys. */
 public final class GlobalSetting {
     @Retention(RetentionPolicy.RUNTIME)
     @Target(ElementType.FIELD)
-    @interface Row {
+    @interface Definition {
         int order();
         float balanced() default Float.NaN;
     }
 
-    public static final List<GlobalSetting> ALL = orderedRows();
+    private static final List<GlobalSetting> ALL = orderedSettings();
 
-    private static List<GlobalSetting> orderedRows() {
-        TreeMap<Integer, GlobalSetting> rows = new TreeMap<>();
+    public static List<GlobalSetting> all() {
+        return ALL;
+    }
+
+    private static List<GlobalSetting> orderedSettings() {
+        TreeMap<Integer, GlobalSetting> settings = new TreeMap<>();
         for (Field field : JsonConfigData.class.getFields()) {
-            Row row = field.getAnnotation(Row.class);
-            if (row != null && rows.put(row.order(), new GlobalSetting(field, row)) != null)
-                throw new IllegalStateException("Duplicate global setting position: " + row.order());
+            Definition definition = field.getAnnotation(Definition.class);
+            if (definition != null && settings.put(definition.order(), new GlobalSetting(field, definition)) != null)
+                throw new IllegalStateException("Duplicate global setting position: " + definition.order());
         }
-        return Collections.unmodifiableList(new ArrayList<>(rows.values()));
+        return Collections.unmodifiableList(new ArrayList<>(settings.values()));
     }
 
     private final Field field;
     private final float balanced;
 
-    private GlobalSetting(Field field, Row row) {
+    private GlobalSetting(Field field, Definition definition) {
         this.field = field;
-        this.balanced = row.balanced();
+        this.balanced = definition.balanced();
     }
 
     public String key() {

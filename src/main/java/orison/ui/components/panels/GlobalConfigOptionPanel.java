@@ -24,7 +24,7 @@ public class GlobalConfigOptionPanel extends ConfigOptionPanel {
     @Override
     protected void buildRows() {
         JsonConfigData current = JsonConfig.getConfig();
-        for (GlobalSetting setting : GlobalSetting.ALL) {
+        for (GlobalSetting setting : GlobalSetting.all()) {
             String label = TEXT.get(setting.key());
             if (setting.isChance()) {
                 addOption(label, new HundredPercentSlider(rightX, setting.chance(current),

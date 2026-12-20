@@ -6,43 +6,42 @@ import java.util.List;
 import java.util.Map;
 
 import orison.core.abstracts.AbstractOrison.UseType;
-import orison.core.configs.GlobalSetting.Row;
 
 public class JsonConfigData {
 
-    @Row(order = 10)
+    @GlobalSetting.Definition(order = 10)
     public boolean CAN_ATTACH_ON_UNPLAYABLE_CARD = false;
-    @Row(order = 20)
+    @GlobalSetting.Definition(order = 20)
     public boolean CAN_ATTACH_ON_STATUS = false;
-    @Row(order = 30)
+    @GlobalSetting.Definition(order = 30)
     public boolean CAN_ATTACH_ON_CURSE = false;
-    @Row(order = 40)
+    @GlobalSetting.Definition(order = 40)
     public boolean CAN_ATTACH_ON_COLORLESS = true;
 
-    @Row(order = 50, balanced = 0.15F)
+    @GlobalSetting.Definition(order = 50, balanced = 0.15F)
     public float MONSTER_DROP_ORISON_CHANCE = 0.25F;
-    @Row(order = 60)
+    @GlobalSetting.Definition(order = 60)
     public float MONSTER_DROP_ORISON_ADV_CHANCE = 0F;
-    @Row(order = 70)
+    @GlobalSetting.Definition(order = 70)
     public boolean MONSTER_DROP_ORISON_LINKED = true;
 
-    @Row(order = 80, balanced = 0.75F)
+    @GlobalSetting.Definition(order = 80, balanced = 0.75F)
     public float ELITE_DROP_ORISON_CHANCE = 1F;
-    @Row(order = 90, balanced = 0.25F)
+    @GlobalSetting.Definition(order = 90, balanced = 0.25F)
     public float ELITE_DROP_ORISON_ADV_CHANCE = 0.5F;
-    @Row(order = 100)
+    @GlobalSetting.Definition(order = 100)
     public boolean ELITE_DROP_ORISON_LINKED = true;
 
-    @Row(order = 110)
+    @GlobalSetting.Definition(order = 110)
     public float BOSS_DROP_ORISON_CHANCE = 1F;
-    @Row(order = 120, balanced = 0.50F)
+    @GlobalSetting.Definition(order = 120, balanced = 0.50F)
     public float BOSS_DROP_ORISON_ADV_CHANCE = 1F;
-    @Row(order = 130)
+    @GlobalSetting.Definition(order = 130)
     public boolean BOSS_DROP_ORISON_LINKED = false;
 
-    @Row(order = 140, balanced = 0.75F)
+    @GlobalSetting.Definition(order = 140, balanced = 0.75F)
     public float TREASURE_DROP_ORISON_CHANCE = 1F;
-    @Row(order = 150, balanced = 0.15F)
+    @GlobalSetting.Definition(order = 150, balanced = 0.15F)
     public float TREASURE_DROP_ORISON_ADV_CHANCE = 0.25F;
 
     public Map<String, Boolean> eventEnabledMap = new HashMap<>();
@@ -74,7 +73,7 @@ public class JsonConfigData {
 
     public JsonConfigData copy() {
         JsonConfigData newConfig = new JsonConfigData();
-        for (GlobalSetting setting : GlobalSetting.ALL)
+        for (GlobalSetting setting : GlobalSetting.all())
             setting.copy(this, newConfig);
 
         newConfig.eventEnabledMap = new HashMap<>(this.eventEnabledMap);
@@ -103,7 +102,7 @@ public class JsonConfigData {
         advOrisonDataMap = fillDefaults(advOrisonDataMap, defaults.advOrisonDataMap);
         normalizeEvents();
 
-        for (GlobalSetting setting : GlobalSetting.ALL)
+        for (GlobalSetting setting : GlobalSetting.all())
             setting.normalize(this, defaults);
     }
 

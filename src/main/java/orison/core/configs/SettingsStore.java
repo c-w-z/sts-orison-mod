@@ -36,7 +36,7 @@ final class SettingsStore {
         this.file = file;
         this.classic = classic;
         balanced = classic.copy();
-        for (GlobalSetting setting : GlobalSetting.ALL)
+        for (GlobalSetting setting : GlobalSetting.all())
             setting.applyBalanced(balanced);
         state = new Snapshot(classic.copy(), Preset.CLASSIC, new JsonConfigData[2], 0);
 

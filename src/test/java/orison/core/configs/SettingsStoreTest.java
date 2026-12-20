@@ -28,7 +28,7 @@ public class SettingsStoreTest {
     @Rule public TemporaryFolder folder = new TemporaryFolder();
 
     @Test
-    public void everyGlobalSettingSurvivesCopySaveRestartAndPresetRestore() throws IOException {
+    public void everyGlobalSettingSurvivesCopySaveRestartAndPresetRestore() {
         Path file = path("settings.json");
         JsonConfigData classic = defaults();
         JsonObject expected = SettingsStore.GSON.toJsonTree(classic).getAsJsonObject();
@@ -39,7 +39,7 @@ public class SettingsStoreTest {
         });
         SettingsStore store = new SettingsStore(file, classic);
         store.edit(data -> {
-            for (GlobalSetting setting : GlobalSetting.ALL) {
+            for (GlobalSetting setting : GlobalSetting.all()) {
                 String key = setting.key();
                 assertTrue(key, keys.remove(key));
                 if (setting.isChance()) {
@@ -64,7 +64,7 @@ public class SettingsStoreTest {
     }
 
     @Test
-    public void loadingClampsEveryChanceInActiveAndSavedSettings() throws IOException {
+    public void loadingClampsEveryChanceInActiveAndSavedSettings() {
         Path file = path("settings.json");
         JsonConfigData classic = defaults();
         SettingsStore store = new SettingsStore(file, classic);
@@ -83,13 +83,13 @@ public class SettingsStoreTest {
     }
 
     private static void setChances(JsonConfigData data, float value) {
-        for (GlobalSetting setting : GlobalSetting.ALL)
+        for (GlobalSetting setting : GlobalSetting.all())
             if (setting.isChance())
                 setting.set(data, value);
     }
 
     private static void assertChances(JsonConfigData data, float expected) {
-        for (GlobalSetting setting : GlobalSetting.ALL)
+        for (GlobalSetting setting : GlobalSetting.all())
             if (setting.isChance())
                 assertEquals(setting.key(), expected, setting.chance(data), 0F);
     }
