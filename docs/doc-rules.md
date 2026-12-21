@@ -17,7 +17,7 @@ Each fact has one source. Put the source where a change to the fact always touch
 
 | Type | Location | Reader | Write | Do not write |
 |---|---|---|---|---|
-| Design goals | [Design goals](design/goals.md) | All | The goals that many rules, steps and settings serve, and that no change can break | The rules, steps and settings that give a goal, how they are enforced, details of mechanisms |
+| Design goals | [Design goals](design/goals.md) | All | The goals that many rules, steps and settings serve | The rules, steps and settings that give a goal, how they are enforced, details of mechanisms |
 | Design | `docs/design/` | Contributors | Mechanisms, decisions, current reasons, accepted costs, rejected options | Methods, fields, call sequences |
 | Glossary | [Glossary](design/GLOSSARY.md) | All | Shared terms (see [Names](#writing-style)), their code names, and in one sentence what each term is | Cases, exceptions and mechanisms: point to the file that gives them |
 | Usage | `README.md` | Users | — | Architecture, development process |
@@ -57,7 +57,9 @@ Text for AI assistants has layers by the time that the assistant loads it. A low
 
 1. **Tools**: Do not write what the compiler, project references, Git hooks or CI enforce.
 2. **`AGENTS.md`**: AI assistants read it every time. Skills do not repeat it.
-3. **This file and `CONTRIBUTING.md`**: AI assistants read them only when they write a doc, a comment, a commit message, a PR or an issue. `AGENTS.md` and skills point to their sections and do not copy them.
+3. **This file and `CONTRIBUTING.md`**: AI assistants read them only when they write or review a doc, a comment, a commit message, a PR or an issue. `AGENTS.md` and skills point to their sections and do not copy them. Each use of a section gets its pointer in one layer:
+   - Use at an event that can occur in any task, for example a commit or text for outside readers: `AGENTS.md` points to the section once and names the event. Skills do not repeat the pointer for that event.
+   - Any other use, for example the check of a PR in a review: the skill whose procedure uses the section points to it at the step that uses it.
 4. **Skills**: AI assistants read a skill only when its condition is true. A skill gives only the steps of its procedure.
 
 ## Precedence
@@ -85,7 +87,7 @@ Only the maintainer can decide to change a design goal. If a doc and the code do
 - **Commands**:
   - Do not write a local path of any person.
   - In a doc for people, give complete commands that a reader can copy and run. Put other paths in a variable first. Use the variable in the commands after it.
-- **Commands and scripts in skills**: The goal is that an AI assistant that follows a skill does not misjudge a result. The AI assistant knows how complete each result is, and whether the result answers its query.
+- **Commands and scripts in skills**: An AI assistant that follows a skill knows how complete each result is, and whether the result answers its query.
   - A command can have a placeholder, for example `<hash>`. The AI assistant replaces it.
   - A command or a script must fail with an error when its input is wrong, for example a path that does not exist or a placeholder that stays.
   - A command can give a wrong or incomplete result and not say so. Do not handle such a case in the skill text. Handle it in a script with tests. If only one skill runs the script, put it and its tests in that skill's `scripts/` folder. Otherwise, put them in `tools/`. Examples of such text are an error branch, a check after the command, and a second run with other options.
@@ -96,7 +98,6 @@ Only the maintainer can decide to change a design goal. If a doc and the code do
   - Write code, comments, the other docs, commits, PRs and issues in English.
   - In Traditional Chinese text, keep the terms of the template sections of `GLOSSARY.md` in English.
   - Keep a name in English when a tool or an English file finds it by its text. An example is a heading that a skill names. The `markdown-links` check finds a broken link, but not a broken name in text.
-  - AI assistants write explanations and reports in the conversation in the language that the user uses.
 - **Format**: Use GitHub Markdown, so that every editor can read and write it.
   - Use lowercase English for file and folder names, with `-` between words, for example `doc-rules.md`. Keep conventional uppercase names, for example `README.md` and `GLOSSARY.md`.
   - Use relative links, for example `[Folders](development.md#folders)`. The anchor is the heading id that GitHub makes.
