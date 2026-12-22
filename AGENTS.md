@@ -7,8 +7,7 @@ For AI assistants: read this file before you start. It contains only hard conven
 Design docs are in `docs/design/`.
 
 - **Read `docs/doc-rules.md` before you write a doc or a comment.** It says what to write, where to write it and how much detail to give.
-- **Read `CONTRIBUTING.md` before you write a commit message, a PR or an issue.** It gives the formats and the rules. Text for outside readers (PR, issue, commit body, comment) must make sense without the conversation (see Text for outside readers in `CONTRIBUTING.md`).
-- Do not break the design goals in `docs/design/goals.md`. Only the maintainer can change a design goal.
+- **Read Text for outside readers in `CONTRIBUTING.md` before you write a commit message, a PR, an issue, a GitHub comment or a design doc.**
 - If two docs, or a doc and the code, do not agree, do not choose one. Stop and tell the user. The maintainer decides which side is wrong. The order of precedence is in Precedence in `docs/doc-rules.md`.
 - Shared terms and their names in code: `docs/design/GLOSSARY.md`.
 
@@ -22,7 +21,7 @@ Design docs are in `docs/design/`.
 
 ## Conventions
 
-- Write messages and reports to the user in the language that the user uses in the conversation. Write docs, code, commits, PRs and issues in the languages that Languages in `docs/doc-rules.md` gives.
+- Write docs, code, commits, PRs and issues in the languages that Languages in `docs/doc-rules.md` gives.
 - Make every commit with the `commit` skill.
 - Ask the user before you do an action that changes something outside the local clone, for example a push, a merge or a GitHub comment.
 - `src/main/resources/orisonResources/images/` is a Git submodule of `c-w-z/sts-orison-mod-resources`. Change the images in that repository, then commit the new submodule commit in this repository.
@@ -39,9 +38,9 @@ Read `.agents/skills/<name>/SKILL.md` when the task matches:
 | `review-architecture` | The user asks for an architecture review, for refactor candidates, or to make the code easier to test |
 | `trace-decision` | The user asks for the reason for a decision or if it was different before, or you want to overturn a decision. Do not search history for other reasons |
 | `review-pr` | The user asks you to review a PR, a branch or a commit |
-| `review-design` | Review findings or fixes keep coming in the same area, `review-pr` finds 3 or more findings with one cause, or the user asks if the premise of a design is right |
+| `review-design` | Review findings or fixes keep coming in the same area, or the user asks if the premise of a design is right |
 | `update-template` | The user asks to take the template changes into the repository |
 
-## Before you finish
+## Before you commit or finish
 
-Do the steps in "Before you commit" in `CONTRIBUTING.md`.
+Before each commit, and before you end a task with changes that you did not commit, do the steps in "Before you commit" in `CONTRIBUTING.md`.

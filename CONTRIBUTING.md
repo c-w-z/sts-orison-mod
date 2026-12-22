@@ -4,7 +4,7 @@ This file gives the rules for commits, pull requests (PRs) and issues. People an
 
 - Setup, build, test and CI: [docs/development.md](docs/development.md).
 - How to write docs and comments: [docs/doc-rules.md](docs/doc-rules.md).
-- The design goals that no change can break: [docs/design/goals.md](docs/design/goals.md). Only the maintainer can change a design goal.
+- Design goals: [docs/design/goals.md](docs/design/goals.md).
 - AI assistants also read [AGENTS.md](AGENTS.md).
 
 ## Text for outside readers
@@ -14,6 +14,14 @@ The reader of a PR, an issue, a commit body, a comment or a design doc has only 
 - **Do not point to the conversation.** Do not write "as you said", "earlier", "the one above", "option B" or "this time". To point to earlier work, link an issue, a commit or a doc section.
 - **Do not use temporary names.** Names and abbreviations that the conversation made up do not go into the text. Write terms as [docs/design/GLOSSARY.md](docs/design/GLOSSARY.md) gives them. Write other words in full the first time.
 - **Make the text complete.** With only the text, the diff and the repo, the reader knows what changed and why.
+
+### Cold-read check
+
+Run this check on the text before you submit it.
+
+1. Read the text again. Use only the diff and the repo. Do not use the conversation.
+2. Find each phrase that breaks a rule above, for example "as discussed" or a name that the conversation made up. Rewrite it with the fact or the term that the rule gives.
+3. Check each claim. The diff, the repo or a linked source must support it. For a statement of the reason, also follow [Sources of the reason](#sources-of-the-reason).
 
 ## Issues
 
@@ -29,7 +37,7 @@ Use a template in `.github/ISSUE_TEMPLATE/`. Complete all required fields. Compl
 - Do not force-push `main`, and do not rewrite the commits that are in `main`.
 - **Comment for the reviewer:** After you open the PR, add a comment. Name the main files and the files that only follow the change. Give the checks that CI does not do, with the results that you saw, for example a manual test or a measurement. Do not write a result that you did not see.
   - Report local build and test results if CI does not run those checks.
-  - Do not repeat results that CI shows.
+  - Do not write the result of a check that a CI job runs. CI shows it.
   - If you did no check beyond CI, write "None beyond CI".
   - For a visual change, attach a screenshot.
 
@@ -86,7 +94,7 @@ Each item is a `##` section. Leave out a section that does not apply.
 - **Why:** Say why the change is needed before you say why you chose this solution. Give a source for each statement (see [Sources of the reason](#sources-of-the-reason)).
 - **Rejected, Cost and Evidence:** Each one holds a list with one item for each rejected option, accepted cost or fact.
   - `## Cost` gives a cost of the chosen option. A later reader then knows that the cost was accepted and not missed. To remove an accepted cost, first overturn the decision.
-  - `## Evidence` gives facts that the diff and CI do not show. Examples are a measurement, an experiment or the behavior of an external program. Report a local check here only if its result supports a statement in `## Why`.
+  - `## Evidence` gives facts that the diff and CI do not show. Examples are a measurement, an experiment or the behavior of an external program. Do not write the result of a check that a CI job runs, or the result of a grep. Report a local check here only if its result supports a statement in `## Why`.
   - For an overturned decision, give an item in `## Rejected` that says why the change does not keep it.
 - Write each fact in one section only. A common mistake is to give the reason against a rejected option in `## Why` and again in `## Rejected`. Another is to give a cost of the chosen option in `## Why` and not in `## Cost`.
 - **Summary:** Name each change at the level of behavior: which rule, step, command or output changes. Do not repeat what the diff shows, for example the text of a rule, in your own words or not. Do not give the reason for a detail. Do not list every commit.
@@ -104,6 +112,7 @@ The reason follows these rules:
   - A link, when a public source supports the statement. For an issue or a PR of this repo, write `#<number>`. For a comment, write its URL with no link text. GitHub shows it as `#<number> (comment)`.
   - The GitHub account of the decision maker, for example `(@octocat)`, only when the words of that person in the conversation are the only source.
   - `(agent)`, only for the reason that an agent wrote when it made the choice with no person in the session.
+- A source mark covers all consecutive sentences before it in the same paragraph or list item, with no other source mark in between.
 - An item of `## Rejected` needs a source that shows that the decision maker did not take the option, and the reason. An item of `## Cost` needs a source that shows that the decision maker accepted the cost. A condition (`— holds while <condition>`) needs a source that says that the reason holds only under it.
 - A statement that only the conversation supports uses the words of the decision maker. This also applies to the Rejected and Costs of an issue that an agent drafted. The `pull-request` skill gives the steps.
 - Leave out a statement or an item that has no source. Do not write a note in its place.
@@ -116,7 +125,7 @@ The maintainer merges. The merge copies the PR body into the landing commit (see
 1. For each PR that the merge includes, read the PR body and the final diff. The body must agree with the diff. If the body is wrong, edit the body before the merge.
    - Make sure that a review checked the sources of the reason in the final body. If a statement or its source changed after the review, check that statement again.
    - A statement with a GitHub account or `(agent)` has no source that you can see. Accept it, or ask for a change.
-2. Do not change the commit subject or message at the merge: not in the merge dialog, and not with `--subject`, `--body`, `--body-file` or **Edit commit message** of `gh pr merge`. The subject ends with the PR number, which `trace-decision` uses to find the PR. If the message needs a change, edit the PR title or body instead, so that the change stays visible on the PR.
+2. Do not change the commit subject or message at the merge: not in the merge dialog, and not with `--subject`, `--body`, `--body-file` or **Edit commit message** of `gh pr merge`. If the message needs a change, edit the PR title or body instead, so that the change stays visible on the PR.
 3. Before you confirm the merge, make sure that the subject will be the PR title with the PR number, and the message will hold the PR body. GitHub wraps the lines of the PR body at 72 characters. This is not a change of the message.
    - If the merge dialog on GitHub shows the subject and the message, read them, and do not edit them.
    - If they do not show, for example in a merge from the command line, check the merge settings instead (see [Merge settings in docs/development.md](docs/development.md#merge-settings)).
@@ -129,7 +138,7 @@ The maintainer merges. The merge copies the PR body into the landing commit (see
 
 1. If you changed code, run the commands in [Build and test](docs/development.md#build-and-test).
 2. Check these items:
-   - Can a reader understand the outside text (PR, issue, commit body, comment) with only the diff and the repo? Does it point to the conversation or use a temporary name?
+   - Did you run the [Cold-read check](#cold-read-check) on the outside text (PR, issue, commit body, comment)?
    - Does the change affect a behavior, parameter, setting or command that a doc describes? If yes, change the doc and the `--help` text in the same commit.
    - Does the change add or change a decision? If yes, does the draft of the landing commit message follow [Message format](#message-format)? For a PR, the draft is its PR body.
    - Does a doc tell how something changed? Docs give only the current state (see [Writing style](docs/doc-rules.md#writing-style)).

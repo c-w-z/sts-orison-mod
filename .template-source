@@ -2,15 +2,15 @@
 # Keep this file. The update script reads it and records the new template commit:
 # https://github.com/c-w-z/commit-decision-record/blob/main/docs/template.md#update-from-the-template
 # Git config format: git config --file .template-source template.commit <commit>
-[template]
-	url = https://github.com/c-w-z/commit-decision-record.git
-	commit = bf8efff58b5d8123a93c7ea4a82bdfb678f1da7e
 # A [path "<template path>"] section names a template file, or a template folder that ends with "/":
 #   local = <path>   The repository holds it at <path>. A folder maps to a folder that ends with "/".
 #   skip = true      The update does not merge it, and lists the template changes to it.
 # Example for skills in .claude/skills/:
 #   [path ".agents/skills/"]
 #   	local = .claude/skills/
+[template]
+	url = https://github.com/c-w-z/commit-decision-record.git
+	commit = a3c211946f115c39f255b4296b94dcbd87d2ed8c
 # The setup replaces these files.
 [path "README.md"]
 	skip = true

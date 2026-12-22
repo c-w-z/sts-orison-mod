@@ -5,79 +5,126 @@ description: Use when the user asks you to review a PR, a branch or a commit.
 
 # Review a PR
 
-The deliverable is a verdict in the conversation. Do not edit code. Ask the user before you post a GitHub comment (see `AGENTS.md`).
+Review the complete change independently before you read earlier review rounds. Give the report in the conversation. Do not edit code.
 
-## What you do not check
+## Exclusions for all reviews
 
-Do not report these. Do not run the checks of CI again.
+- Do not repeat the CI jobs in [CI in docs/development.md](../../../docs/development.md#ci). If a CI job failed or has not finished, report it. Do not do its work.
+- Do not report problems that were in the code before the change.
+- Do not report style preferences. "I would write it differently" is not a finding.
 
-- The jobs in CI in `docs/development.md`.
-- Problems that were in the code before the change.
-- Style preferences. "I would write it differently" is not a finding. A readability finding must name the part that a reader can misread.
-- A failure that needs a case with no real caller. Find the call site, or drop the finding.
+## Get the change
 
-## 1. Get the change
+- Branch: `git log main..HEAD` and `git diff main...HEAD`.
+- Commit: `git show <sha>`.
+- PR: `node "<script>" --before-review <N>`, `gh pr diff <N>` and `gh pr checks <N>`. Record the head commit.
 
-- PR: run `gh pr view <N>`, `gh pr diff <N>` and `gh pr checks <N>`.
-- Branch: run `git log main..HEAD` and `git diff main...HEAD`.
-- Commit: run `git show <sha>`.
+For a PR, use the absolute path of [pr-history.mjs](scripts/pr-history.mjs) for `<script>`. Read `node "<script>" --help` for the inputs, output and exit codes. Run the script in the target repo.
 
-If CI failed, report the failed job. Do not do the work of that job.
+## Review the change
 
-## 2. State the intent
+State the intent in one paragraph: what the change must do. Use the PR body, the reasons in the commit messages, and the linked issue or design section. If the intent is not clear, ask the user before you continue. Judge how well the change does the intent. Do not judge the intent.
 
-Write one paragraph: what the change must do. Use the PR body, the reasons in the commit messages, and the linked issue or design section. If the intent is not clear, ask the user before you continue.
-
-You judge how well the change does the intent. You do not judge the intent.
-
-## 3. Read the context
+For a PR, check its scope first (see [Pull requests](../../../CONTRIBUTING.md#pull-requests)). If you can judge two groups of decisions independently, record a candidate finding that names the groups and proposes a split.
 
 Read each changed file around the change. Read the design docs for the area. The table "What to read first" in `AGENTS.md` names them.
 
-## 4. Find candidate findings
+Use the absolute path of [rule-docs.mjs](scripts/rule-docs.mjs) for `<rule-docs>`. Run `node "<rule-docs>"` in the root folder of the target repo to read the rule docs that this skill links. Do not read the other parts of these docs as background. Read a changed part of these docs like any changed file.
 
-Check the change against this list only.
+Use only these checks to find problems:
 
-1. Design goals in `docs/design/goals.md`. Does the change break a goal? Quote the goal.
-2. Docs and code. A change to behavior, a parameter, a setting or a command must change the affected docs and `--help` in the same commit. If a doc and the code do not agree, report it. Do not choose a side (see Precedence in `docs/doc-rules.md`).
-3. Writing style in `docs/doc-rules.md`. These sections of `CONTRIBUTING.md`: Text for outside readers, Pull requests, Landing commit message, Before you commit. Check that each statement of the reason in the PR body ends with a source mark that Sources of the reason in `CONTRIBUTING.md` allows. Then open the source of each linked statement, and check it against Sources of the reason.
-4. Correctness. Write the execution path that fails.
-5. Root cause. Does the change fix the cause, or does it only hide the symptom?
-6. Tests. Does a test fail when the behavior breaks?
-7. Simplicity. Is there a smaller change that does the same intent? Look for dead code, an abstraction with one user, and a new path next to an existing path.
-8. Maintainability. Does the next change in this area touch one place only? Look for a fact in two places, code in the wrong module, and a value in code that belongs in a data or config file.
-9. Readability. Can a reader understand the code with only the repo? Look for names that do not use the terms in `docs/design/GLOSSARY.md`, and for comments that only repeat the code.
+- **Goals:** Quote any goal in [docs/design/goals.md](../../../docs/design/goals.md) that the change breaks.
+- **Docs:** Changes to behavior, parameters, settings or commands must update affected docs and `--help` in the same commit. Report disagreements with code. Do not choose a side ([Precedence](../../../docs/doc-rules.md#precedence)).
+- **Writing:** Apply [Writing style](../../../docs/doc-rules.md#writing-style). In `CONTRIBUTING.md`, apply [Text for outside readers](../../../CONTRIBUTING.md#text-for-outside-readers), [Pull requests](../../../CONTRIBUTING.md#pull-requests), [Landing commit message](../../../CONTRIBUTING.md#landing-commit-message) and [Before you commit](../../../CONTRIBUTING.md#before-you-commit). Check that each statement of the reason in the PR body ends with a source mark that [Sources of the reason](../../../CONTRIBUTING.md#sources-of-the-reason) allows. Open the source of each linked statement. Check that the source supports each sentence of the statement. Then check the source against the other rules of Sources of the reason.
+- **Correctness:** Show the failing execution path.
+- **Root cause:** Does the change fix the cause, or does it only hide the symptom?
+- **Tests:** Would a test fail if the behavior broke?
+- **Simplicity:** Would a smaller change meet the intent? Look for dead code, an abstraction with one user and a new path beside an existing one.
+- **Maintainability:** Does the next change in this area touch one place only? Look for a fact in two places, code in the wrong module, and a value in code that belongs in a data or config file.
+- **Readability:** Can a reader understand the code with only the repo? Look for names that do not use the terms in [docs/design/GLOSSARY.md](../../../docs/design/GLOSSARY.md), and for comments that only repeat the code. Name the part that a reader can misread.
 
-Each finding must have a `file:line`, the evidence, and the rule with its doc and section if a rule applies.
+Search the complete change for all instances of each problem. Group them in one finding. Confirm each instance only if it meets all applicable evidence requirements:
 
-## 5. Check each finding again
+- The change or PR body shows the problem on a second reading.
+- For a claim about the whole repo, a search supports the claim. Show the matching locations.
+- If the failure needs a special input, a real caller supplies it.
 
-For each candidate finding:
+Exclude all other instances.
 
-1. Read the code again around the line. Make sure that the code shows the evidence.
-2. If the finding says "the project always does X", search the repo. Show the places that do X.
-3. If the finding needs a special input, find the real caller that gives that input.
+Classify each finding before you read earlier review rounds:
 
-If one of these steps fails, move the finding to Dismissed.
+- **Act on** and **Consider:** Use the meanings in [docs/design/GLOSSARY.md](../../../docs/design/GLOSSARY.md). Act on holds, for example, a bug, a broken rule and docs that do not agree with code. For a Consider finding, give the trade-off.
+- **Noted:** True, but not worth work now.
+- **Dismissed:** The finding is wrong, or no instance meets the evidence requirements. Give the reason. The user can overturn it.
 
-## 6. Sort the findings
+If all findings are small, leave Act on empty. Do not add findings to fill the report. If Act on has more than five findings, sort them again. Some are probably Consider.
 
-Put each finding in Act on or Consider (see `docs/design/GLOSSARY.md`), or in one of these groups. Act on holds, for example, a bug, a broken rule and docs that do not agree with code. For a Consider finding, give the trade-off.
+## Check earlier review rounds
 
-|Group|Meaning|
-|---|---|
-|Noted|True, but not worth work now.|
-|Dismissed|Wrong, or the check in step 5 failed. Give the reason. The user can overturn it.|
+Skip this step for a branch or a commit.
 
-- If all findings are small, say that the change can merge. Do not add findings to fill the report.
-- If Act on has more than 5 findings, sort them again. Some are probably Consider.
-- If 3 or more findings in Act on or Consider share one cause, do not list them as separate fixes. Run `review-design` on them. Put its cause and verdict in the report in place of those findings.
+An earlier review round is a review on GitHub or a report that the user gives you. The last round is the newest of them.
+
+Run `node "<script>" <N>`. For a report from the user that is newer than the rounds on GitHub, add `--reviewed <commit>`. Use the commit that the report covers. If you do not know it, ask the user.
+
+Check the Act on and Consider findings that are still open against the current change. A finding is open until a later round gives it `Outcome: fixed` or `Outcome: declined`. In a thread, a reply after that outcome keeps the finding open. The script prints the thread of a closed finding in short form.
+
+- `Outcome: fixed`: You verified the fix.
+- `Outcome: declined`: The author declined the finding, and the reason still applies.
+- `Outcome: not fixed`: The problem remains.
+
+For each of these findings:
+
+- Check all its locations and the problems that its fix added. A reply or a resolved thread does not prove a fix.
+- If the author declined it and the reason still applies, do not repeat it.
+- If the problem remains, add it to the current findings.
+
+Do not repeat an earlier Noted finding. Give it again only if it is fixed or you now classify it differently.
+
+A new finding is a current finding that no earlier round gave. For each new finding, check whether its problem was in the commit of the last round. Check behavior, not only the changed lines. A changed function can break an unchanged caller.
+
+- The problem was there: state that the last round missed it.
+- You cannot tell: state what you could not verify.
 
 ## Report
 
-Write in the language that the user uses. Use these parts in this order:
+If a current Act on or Consider finding is in a section or function where an earlier review round had one, run `review-design` on these findings. Put its cause and verdict in place of the findings that it explains.
 
-1. Intent: the paragraph from step 2.
-2. CI: the status from step 1.
-3. Act on, Consider, Noted, Dismissed: each finding with its `file:line`, evidence and reason.
-4. Verdict: one line. The change can merge, or can merge after the author fixes Act on, or needs a discussion.
+Give the reviewed commit and the intent. If you could not verify something, state what and why. Then give the findings by group in the order above:
+
+- Give the reason for each finding.
+- Cite the doc and section of each rule that applies.
+- List each instance under its finding. Give the evidence for each confirmed instance. For each excluded instance, state which evidence requirement it does not meet and why.
+
+Start each finding with one line that gives its group and the problem. Give the location of each instance. Use `file:line` for a file. For the PR body, name the section or quote the relevant text. For PR scope, name the groups of decisions.
+
+Give the outcome line and evidence for each earlier finding that you checked. Link its thread if it has one.
+
+Do not report a check that found no problem.
+
+## Publish only with permission
+
+Publish the report as one GitHub review on the reviewed commit, not as a conversation comment. Put each part of the report in one place:
+
+- A finding with a diff location, with its evidence: a new thread at that location.
+- The outcome and evidence of an earlier finding with a thread: a reply in that thread.
+- The Dismissed findings: only in the conversation, for the user. Do not publish them.
+- All other parts: the review body.
+
+Put the new threads and the replies in one review. Use the GraphQL API:
+
+1. Create a pending review with `addPullRequestReview`.
+2. Add each reply with `addPullRequestReviewThreadReply` and the ID of that review.
+3. Submit the review with `submitPullRequestReview`.
+
+A reply outside the review does not count as the outcome of a round.
+
+Start each reply with its outcome line.
+
+Before you act on GitHub, show the user the plan (see `AGENTS.md`):
+
+- The review, with its event.
+- The new threads and the replies.
+- The threads to resolve.
+
+Do only the parts of the plan that the user authorizes. Resolve a thread only after you post its reply, and only if you verified the fix or the reason to decline.
