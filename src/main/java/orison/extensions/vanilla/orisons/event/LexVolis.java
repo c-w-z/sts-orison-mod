@@ -40,7 +40,7 @@ public class LexVolis extends AbstractOrison {
     }
 
     public LexVolis(boolean adv) {
-        super(ID, Config.SETTINGS, true, false, adv);
+        super(ID, Config.SETTINGS, true, true, adv);
     }
 
     @Override
