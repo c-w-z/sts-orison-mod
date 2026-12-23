@@ -80,6 +80,7 @@ import orison.core.libs.OrisonLib;
 import orison.core.libs.OrisonOffer;
 import orison.core.rewards.RandomAdvOrisonReward;
 import orison.core.rewards.RandomOrisonReward;
+import orison.extensions.vanilla.events.LexEvent;
 import orison.extensions.vanilla.events.NourishingMother;
 import orison.utils.OrisonHelper;
 
@@ -144,6 +145,11 @@ public final class Scenarios {
         all.add(nourishingMother(false, 1));
         all.add(nourishingMother(true, 2));
         all.add(nourishingMotherWithoutCard());
+        all.add(lexEvent("LexGenis", 0, "[Bash: LexGenis]", 8, "Bash"));
+        all.add(lexEvent("LexVolis", 1, "[Bash: LexVolis]", 8, "Bash"));
+        all.add(lexEvent("LexGenis", 2, "[Bash: LexGenis, Strike: LexVolis]", 40, "Bash", "Strike"));
+        all.add(lexEventLocked(1, "[enabled, enabled, disabled, enabled]"));
+        all.add(lexEventLocked(0, "[disabled, disabled, disabled, enabled]"));
         return all;
     }
 
@@ -205,6 +211,62 @@ public final class Scenarios {
                         + signed(count(player().masterDeck, c -> c.type == CardType.CURSE)));
     }
 
+    /**
+     * The first options of the event attach one Orison each, and the next option attaches all of them.
+     *
+     * @param picks the card to click in each selection screen. A card that got an Orison is no choice in the next one
+     */
+    private static Scenario lexEvent(String orison, int option, String orisons, int maxHpLoss, String... picks) {
+        String setup = "Deck: Wound, Strike, Bash with Lex Genis, Anger. Win the combat. In the Lex event, click option "
+                + (option + 1) + ", then " + String.join(", then ", picks);
+        String expected = "Options [enabled, enabled, enabled, enabled], choices "
+                + (picks.length == 1 ? "[[Anger, Bash, Strike]]" : "[[Anger, Bash, Strike], [Anger, Strike]]")
+                + ", Orisons " + orisons + ", Max HP -" + maxHpLoss;
+        Scenario scenario = new Scenario("event", orison, false, setup, expected)
+                .deck(s -> {
+                    AbstractCard bash = new Bash();
+                    CardModifierManager.addModifier(bash, OrisonLib.getOrison(OrisonMod.makeID("LexGenis"), false));
+                    return new ArrayList<>(Arrays.asList(new Wound(), new Strike_Red(), bash, new Anger()));
+                })
+                .step(s -> winCombat())
+                .afterCombat(s -> GameTest.enterRoom(new TestEventRoom(LexEvent::new)))
+                .atEvent(s -> {
+                    s.observe("options", eventOptions());
+                    s.save("choices", new ArrayList<String>());
+                    s.save("max HP", player().maxHealth);
+                    clickEventOption(option);
+                });
+        for (String pick : picks)
+            scenario.onGrid(s -> {
+                List<AbstractCard> grid = AbstractDungeon.gridSelectScreen.targetGroup.group;
+                s.<List<String>>get("choices")
+                        .add(sorted(grid.stream().map(c -> c.originalName).collect(Collectors.toList())));
+                Mouse.click(choice(grid, pick));
+            });
+        return scenario.actualAtEvent(s -> "Options " + s.get("options") + ", choices " + s.get("choices")
+                + ", Orisons " + sorted(player().masterDeck.group.stream().filter(Scenarios::hasOrison)
+                        .map(c -> c.originalName + ": " + orisonOf(c).id.replaceFirst("^.*:", ""))
+                        .collect(Collectors.toList()))
+                + ", Max HP " + signed(player().maxHealth - s.getInt("max HP")));
+    }
+
+    /** An option is locked when the deck has fewer cards that can have an Orison than the option attaches Orisons. */
+    private static Scenario lexEventLocked(int strikes, String options) {
+        String setup = "Deck: 5 Wound, " + strikes + " Strike. Win the combat. Go into the Lex event";
+        return new Scenario("event", "LexGenis", false, setup, "Options " + options)
+                .deck(s -> {
+                    List<AbstractCard> deck = new ArrayList<>();
+                    for (int i = 0; i < 5; i++)
+                        deck.add(new Wound());
+                    for (int i = 0; i < strikes; i++)
+                        deck.add(new Strike_Red());
+                    return deck;
+                })
+                .step(s -> winCombat())
+                .afterCombat(s -> GameTest.enterRoom(new TestEventRoom(LexEvent::new)))
+                .actualAtEvent(s -> "Options " + eventOptions());
+    }
+
     private static String eventOptions() {
         return AbstractDungeon.getCurrRoom().event.imageEventText.optionList.stream()
                 .map(o -> o.isDisabled ? "disabled" : "enabled").collect(Collectors.toList()).toString();
@@ -250,6 +312,8 @@ public final class Scenarios {
             if (event != null)
                 event.render(sb);
             super.render(sb);
+            // The game draws the dialog itself only in an EventRoom.
+            renderEventTexts(sb);
         }
     }
 

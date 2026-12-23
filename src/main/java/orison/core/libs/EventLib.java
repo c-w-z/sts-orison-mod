@@ -3,15 +3,22 @@ package orison.core.libs;
 import basemod.BaseMod;
 import basemod.eventUtil.AddEventParams;
 import basemod.eventUtil.EventUtils.EventType;
+import com.megacrit.cardcrawl.events.AbstractEvent;
 import orison.core.configs.JsonConfig;
+import orison.extensions.vanilla.events.LexEvent;
 import orison.extensions.vanilla.events.NourishingMother;
 
 public class EventLib {
 
     public static void initialize() {
-        BaseMod.addEvent(new AddEventParams.Builder(NourishingMother.ID, NourishingMother.class)
+        addEvent(NourishingMother.ID, NourishingMother.class);
+        addEvent(LexEvent.ID, LexEvent.class);
+    }
+
+    private static void addEvent(String id, Class<? extends AbstractEvent> eventClass) {
+        BaseMod.addEvent(new AddEventParams.Builder(id, eventClass)
                 .eventType(EventType.NORMAL)
-                .bonusCondition(() -> getEnable(NourishingMother.ID))
+                .bonusCondition(() -> getEnable(id))
                 .create());
     }
 

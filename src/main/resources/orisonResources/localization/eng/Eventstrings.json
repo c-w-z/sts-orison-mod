@@ -1,4 +1,21 @@
 {
+  "${ModID}:LexEvent": {
+    "NAME": "Lex",
+    "DESCRIPTIONS": [
+      "#r(Unfinished) NL The laws wait for your answer. Each of them asks for a part of your life.",
+      "#r(Unfinished) NL The law is written. Your body feels lighter than before."
+    ],
+    "OPTIONS": [
+      "[Take All] #gAttach #geach #gOrison #gto #ga #gdifferent #gcard. #rLose #r%d #rMax #rHP.",
+      "[Leave]",
+      "[Move Forward]",
+      "[Locked] Requires: %d or more cards that can have an Orison",
+      "[Genis] #gChoose #ga #gcard #gto #gattach #gOrison #g\"Lex #gGenis.\" #rLose #r%d #rMax #rHP.",
+      "Select a card to attach Lex Genis",
+      "[Volis] #gChoose #ga #gcard #gto #gattach #gOrison #g\"Lex #gVolis.\" #rLose #r%d #rMax #rHP.",
+      "Select a card to attach Lex Volis"
+    ]
+  },
   "${ModID}:NourishingMother": {
     "NAME": "Nourishing Mother",
     "DESCRIPTIONS": [

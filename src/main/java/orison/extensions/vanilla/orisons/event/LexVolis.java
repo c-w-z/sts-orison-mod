@@ -21,6 +21,7 @@ import orison.core.abstracts.AbstractOrison;
 import orison.core.configs.OrisonSettings;
 import orison.core.configs.OrisonSettings.Uses;
 import orison.core.configs.OrisonSettings.Value;
+import orison.extensions.vanilla.events.LexEvent;
 import static orison.utils.Wiz.actB;
 
 // 歡愉
@@ -28,7 +29,7 @@ import static orison.utils.Wiz.actB;
 public class LexVolis extends AbstractOrison {
 
     public static final class Config {
-        public static final OrisonSettings SETTINGS = OrisonSettings.event(null, Uses.PER_BATTLE,
+        public static final OrisonSettings SETTINGS = OrisonSettings.event(() -> LexEvent.ID, Uses.PER_BATTLE,
                 new Value(0, 1));
     }
 

@@ -123,7 +123,8 @@ public class OrisonSettingsTest {
         assertFalse(Echo.Config.SETTINGS.showRarity(true));
         for (OrisonSettings settings : Arrays.asList(LexGenis.Config.SETTINGS, LexVolis.Config.SETTINGS)) {
             assertFalse(settings.showRarity(false));
-            assertFalse(settings.showEvent(false));
+            assertTrue(settings.showEvent(false));
+            assertFalse(settings.showEvent(true));
             assertTrue(settings.showUseType());
             assertTrue(settings.showUseLimit(UseType.FINITE_BATTLE));
             assertFalse(settings.showUseLimit(UseType.INFINITE));

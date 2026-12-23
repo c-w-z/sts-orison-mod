@@ -101,6 +101,8 @@ public class GameTest implements PostInitializeSubscriber, PostUpdateSubscriber 
     // The room before the combat of the current scenario. The steps wait until the game leaves it. A step can move
     // the player on, for example to a rest site.
     private AbstractRoom previousRoom;
+    // The maximum HP at the start of the run. A scenario can change it.
+    private int maxHealth;
     // The relics that the current scenario gave the player.
     private static final List<String> scenarioRelics = new ArrayList<>();
 
@@ -165,8 +167,10 @@ public class GameTest implements PostInitializeSubscriber, PostUpdateSubscriber 
                 }
                 break;
             case WAIT_DUNGEON:
-                if (stable(inDungeon()))
+                if (stable(inDungeon())) {
+                    maxHealth = AbstractDungeon.player.maxHealth;
                     goTo(Step.NEXT_SCENARIO);
+                }
                 break;
             case NEXT_SCENARIO:
                 if (scenarioIndex == scenarios.size()) {
@@ -319,7 +323,8 @@ public class GameTest implements PostInitializeSubscriber, PostUpdateSubscriber 
         player.masterDeck.clear();
         for (AbstractCard card : deck)
             player.masterDeck.addToTop(card);
-        player.currentHealth = player.maxHealth;
+        player.maxHealth = maxHealth;
+        player.currentHealth = maxHealth;
         // The game seeds the random numbers of a room with the floor number. The same floor gives each scenario
         // the same enemy HP and the same shuffle, whatever scenarios come before it.
         AbstractDungeon.floorNum = 0;
