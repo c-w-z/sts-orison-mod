@@ -40,9 +40,10 @@ public final class OrisonGiver {
     private OrisonGiver() {}
 
     /**
-     * Rolls Orisons from the pool by rarity. An Orison repeats only if the pool has fewer Orisons than the amount.
+     * Rolls Orisons from the pool by rarity. An Orison repeats only if fewer Orisons than the amount have a rarity
+     * above 0.
      *
-     * @return a new list, with fewer Orisons than the amount only if the pool has no Orison to roll
+     * @return a new list, with fewer Orisons than the amount only if no Orison in the pool has a rarity above 0
      */
     public static List<AbstractOrison> roll(boolean adv, int amount) {
         List<AbstractOrison> orisons = rollFromPool(adv, amount, false, o -> false);
