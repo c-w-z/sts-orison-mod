@@ -19,8 +19,7 @@ import com.megacrit.cardcrawl.vfx.cardManip.ShowCardBrieflyEffect;
 
 import basemod.Pair;
 import basemod.abstracts.CustomReward;
-import basemod.helpers.CardModifierManager;
-import orison.cardmodifiers.ShowOrisonChangeModifier;
+import orison.core.libs.OrisonGiver;
 import orison.utils.OrisonHelper;
 
 public abstract class AbstractOrisonReward extends CustomReward {
@@ -43,8 +42,6 @@ public abstract class AbstractOrisonReward extends CustomReward {
 
     @Override
     public boolean claimReward() {
-        // The player can get Deus Ex Machina after the reward rolls its Orisons.
-        orisons.forEach(AbstractOrison::obtain);
         initializeCardsToDisplay();
         if (AbstractDungeon.screen == AbstractDungeon.CurrentScreen.COMBAT_REWARD) {
             AbstractDungeon.cardRewardScreen.customCombatOpen(cardsToDisplay, TEXT[0], true);
@@ -60,7 +57,7 @@ public abstract class AbstractOrisonReward extends CustomReward {
             logger.error("discoveryCard NOT found in Orison Reward cards");
             return;
         }
-        CardModifierManager.addModifier(cardsToApplyOrison.get(i), orisons.get(i));
+        OrisonGiver.attach(cardsToApplyOrison.get(i), orisons.get(i));
         // 不知道為啥在AbstractDungeon.effectList加ShowCardBrieflyEffect沒有任何反應，要加在topLevelEffects
         // 明明那些升級卡牌的事件是加在effectList的，很奇怪
         // 也有可能是effectList會被CombatRewardScreen擋住？
@@ -70,16 +67,11 @@ public abstract class AbstractOrisonReward extends CustomReward {
         AbstractDungeon.topLevelEffects.add(new UpgradeShineEffect(Settings.WIDTH / 2F, Settings.HEIGHT / 2F));
     }
 
-    /** Call this function at the end of OrisonRewards' Contructor */
-    protected void initializeCardsToDisplay() {
+    private void initializeCardsToDisplay() {
         cardsToDisplay = new ArrayList<>();
         for (int i = 0; i < orisons.size() && i < cardsToApplyOrison.size(); i++) {
             AbstractCard tmpCard = cardsToApplyOrison.get(i).makeStatEquivalentCopy();
-            List<AbstractOrison> oldOrison = OrisonHelper.getOrisons(tmpCard);
-            if (oldOrison.isEmpty())
-                CardModifierManager.addModifier(tmpCard, orisons.get(i));
-            else
-                CardModifierManager.addModifier(tmpCard, new ShowOrisonChangeModifier(oldOrison.get(0), orisons.get(i)));
+            OrisonGiver.show(tmpCard, orisons.get(i));
             cardsToDisplay.add(tmpCard);
         }
     }

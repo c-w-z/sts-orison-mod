@@ -3,7 +3,6 @@ package orison.core.relics;
 import static orison.core.OrisonMod.makeID;
 
 import java.util.Collections;
-import java.util.List;
 import java.util.Set;
 import java.util.WeakHashMap;
 
@@ -11,10 +10,9 @@ import com.megacrit.cardcrawl.cards.AbstractCard;
 import com.megacrit.cardcrawl.dungeons.AbstractDungeon;
 import com.megacrit.cardcrawl.rewards.RewardItem;
 
-import basemod.helpers.CardModifierManager;
 import orison.core.abstracts.AbstractOrison;
 import orison.core.abstracts.AbstractOrisonRelic;
-import orison.core.libs.OrisonLib;
+import orison.core.libs.OrisonGiver;
 import orison.core.patches.fix.RewardFixingPatch;
 import orison.utils.OrisonHelper;
 
@@ -42,7 +40,7 @@ public class UnstainedChronicle extends AbstractOrisonRelic {
 
     @Override
     public void onPreviewObtainCard(AbstractCard c) {
-        AbstractOrison orison = attachOrison(c);
+        AbstractOrison orison = OrisonGiver.attachRandom(c);
         if (orison != null)
             previewOrisons.add(orison);
     }
@@ -51,18 +49,7 @@ public class UnstainedChronicle extends AbstractOrisonRelic {
     public void onObtainCard(AbstractCard c) {
         for (AbstractOrison orison : OrisonHelper.getOrisons(c))
             if (previewOrisons.remove(orison))
-                orison.obtain();
-        attachOrison(c);
-    }
-
-    /** @return the Orison that this relic added to the card, or null if the card gets no Orison. */
-    private AbstractOrison attachOrison(AbstractCard c) {
-        if (!AbstractOrison.canAttachOrison(c) || OrisonHelper.hasOrisons(c))
-            return null;
-        List<AbstractOrison> orison = OrisonLib.getRandomCommonOrison(false, 1, false);
-        if (orison.isEmpty())
-            return null;
-        CardModifierManager.addModifier(c, orison.get(0).obtain());
-        return orison.get(0);
+                OrisonGiver.obtain(orison);
+        OrisonGiver.attachRandom(c);
     }
 }

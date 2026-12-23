@@ -22,7 +22,7 @@ import orison.core.abstracts.AbstractOrison;
 import orison.core.abstracts.AbstractOrisonReward;
 import orison.core.configs.JsonConfig;
 import orison.core.configs.JsonConfigData;
-import orison.core.libs.OrisonLib;
+import orison.core.libs.OrisonGiver;
 import orison.core.patches.RewardTypePatch;
 import orison.core.savables.OrisonRng;
 import orison.utils.OrisonHelper;
@@ -52,29 +52,20 @@ public class RandomOrisonReward extends AbstractOrisonReward {
         List<AbstractCard> noOrisoCards = cardsRolled.getKey();
         List<AbstractCard> withOrisoCards = cardsRolled.getValue();
 
-        orisons = OrisonLib.getRandomCommonOrison(adv, noOrisoCards.size(), false);
-        if (orisons.size() < noOrisoCards.size())
-            orisons.addAll(OrisonLib.getRandomCommonOrison(adv, noOrisoCards.size() - orisons.size(), true));
+        orisons = OrisonGiver.roll(adv, noOrisoCards.size());
         orisons.forEach(o -> logger.info("Rolled orison: " + o.id + " on no-orison card"));
 
         for (AbstractCard c : withOrisoCards) {
             List<AbstractOrison> oldOrisons = OrisonHelper.getOrisons(c);
             oldOrisons.forEach(o -> logger.info("card " + c.cardID + " has orison: " + o.identifier(c)));
-            // The form of a new Orison can only go up: the roll of the advanced chance below, or Deus Ex Machina
-            // when the player claims the reward. So an Orison with the ID of an old one is a change only if it is
-            // surely Advanced and the old one is normal.
-            List<AbstractOrison> newOrisons = OrisonLib.getRandomCommonOrison(adv, 1, false, o -> {
-                for (AbstractOrison old : oldOrisons)
-                    if (old.id.equals(o.id) && (old.adv || !o.advWhenObtained()))
-                        return true;
-                return false;
-            });
-            if (newOrisons == null || newOrisons.isEmpty()) {
-                logger.error("Rolled orison is NULL or EMPTY on with-orison card: " + c.cardID);
+            // The advanced chance below can only make the form go up, so the Orison stays a change.
+            AbstractOrison newOrison = OrisonGiver.rollReplacement(adv, oldOrisons);
+            if (newOrison == null) {
+                logger.error("No orison to roll on with-orison card: " + c.cardID);
                 continue;
             }
-            newOrisons.forEach(o -> logger.info("Rolled orison: " + o.id + " on with-orison card: " + c.cardID));
-            orisons.addAll(newOrisons);
+            logger.info("Rolled orison: " + newOrison.id + " on with-orison card: " + c.cardID);
+            orisons.add(newOrison);
         }
 
         cardsToApplyOrison = new ArrayList<>();

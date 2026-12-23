@@ -27,11 +27,10 @@ import com.megacrit.cardcrawl.vfx.UpgradeShineEffect;
 import com.megacrit.cardcrawl.vfx.cardManip.ShowCardAndObtainEffect;
 import com.megacrit.cardcrawl.vfx.cardManip.ShowCardBrieflyEffect;
 
-import basemod.helpers.CardModifierManager;
-import orison.cardmodifiers.ShowOrisonChangeModifier;
 import static orison.core.OrisonMod.makeEventPath;
 import static orison.core.OrisonMod.makeID;
 import orison.core.abstracts.AbstractOrison;
+import orison.core.libs.OrisonGiver;
 import orison.extensions.vanilla.orisons.event.Birth;
 import orison.utils.GeneralUtils;
 import orison.utils.OrisonHelper;
@@ -127,14 +126,9 @@ public class NourishingMother extends AbstractImageEvent {
                 group.group.add(c.makeSameInstanceOf());
 
         for (AbstractCard c : group.group) {
-            List<AbstractOrison> oldOrisons = OrisonHelper.getOrisons(c);
-            oldOrisons.forEach(o -> logger.info("card " + c.cardID + " has orison: " + o.identifier(c)));
-
-            if (oldOrisons.isEmpty())
-                CardModifierManager.addModifier(c, new Birth(adv).obtain());
-            else
-                CardModifierManager.addModifier(c,
-                        new ShowOrisonChangeModifier(oldOrisons.get(0), new Birth(adv).obtain()));
+            OrisonHelper.getOrisons(c)
+                    .forEach(o -> logger.info("card " + c.cardID + " has orison: " + o.identifier(c)));
+            OrisonGiver.show(c, new Birth(adv));
         }
 
         return group;
@@ -156,7 +150,7 @@ public class NourishingMother extends AbstractImageEvent {
                 logMetricIgnored(TITLE);
                 return;
             }
-            CardModifierManager.addModifier(cardToAttach, new Birth(adv).obtain());
+            OrisonGiver.attach(cardToAttach, new Birth(adv));
             AbstractDungeon.topLevelEffects.add(
                     new ShowCardBrieflyEffect(cardToAttach.makeStatEquivalentCopy(),
                             Settings.WIDTH / 4F, Settings.HEIGHT / 2F));

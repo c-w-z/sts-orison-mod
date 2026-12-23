@@ -34,7 +34,6 @@ import orison.core.configs.JsonConfigData;
 import orison.core.configs.OrisonSettings;
 import orison.core.interfaces.AtStartOfTurnModifier;
 import orison.core.relics.AprilTribute;
-import orison.core.relics.DeusExMachina;
 import static orison.utils.GeneralUtils.removePrefix;
 import orison.utils.TexLoader;
 
@@ -175,24 +174,6 @@ public abstract class AbstractOrison extends AbstractCardModifier implements AtS
     protected abstract void takeEffectOnUse(AbstractCard card, AbstractCreature target, UseCardAction action);
 
     public abstract AbstractOrison newInstance(boolean adv);
-
-    /**
-     * Makes this new Orison Advanced if the player has Deus Ex Machina. Call it for each Orison that the player
-     * gets, before the game shows it. A copy or a loaded save keeps the form of the Orison, so the relic does not
-     * change the Orisons that the player had before it.
-     */
-    public AbstractOrison obtain() {
-        if (!adv && advWhenObtained()) {
-            logger.info("relic DeusExMachina take effect");
-            adv = true;
-        }
-        return this;
-    }
-
-    /** True if this Orison is Advanced when the player gets it now. */
-    public boolean advWhenObtained() {
-        return adv || (hasAdv && AbstractDungeon.player != null && AbstractDungeon.player.hasRelic(DeusExMachina.ID));
-    }
 
     public AbstractOrison newInstance() {
         return newInstance(false);
