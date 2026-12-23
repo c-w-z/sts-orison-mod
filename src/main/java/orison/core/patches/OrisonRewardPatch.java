@@ -48,11 +48,21 @@ public class OrisonRewardPatch {
         @SpireInsertPatch(locator = Locator.class)
         public static void Insert(CombatRewardScreen __instance) {
             OrisonDrop drop = OrisonDrop.inCurrentRoom();
-            if (!OrisonRng.get().randomBoolean(drop.chance)) {
+            if (OrisonRng.get().randomBoolean(drop.chance))
+                addNormalReward(__instance, drop);
+            else
                 logger.info("OrisonRng rolled NOT to generate orison reward");
-                return;
-            }
 
+            if (drop.extraAdvReward) {
+                RandomAdvOrisonReward reward = new RandomAdvOrisonReward(drop.amount);
+                if (reward.canAddToRewards())
+                    __instance.rewards.add(reward);
+                else
+                    logger.error("RandomAdvOrisonReward.canAddToRewards() return false, drop extra reward failed");
+            }
+        }
+
+        private static void addNormalReward(CombatRewardScreen __instance, OrisonDrop drop) {
             RewardItem lastReward = null;
             if (__instance.rewards.isEmpty()) {
                 logger.error("setupItemReward: CombatRewardScreen.rewards is EMPTY");
@@ -69,14 +79,6 @@ public class OrisonRewardPatch {
                     RewardLinkPatch.setRewardLink(reward, lastReward);
             } else {
                 logger.error("RandomOrisonReward.canAddToRewards() return false, drop reward failed");
-            }
-
-            if (drop.extraAdvReward) {
-                RandomAdvOrisonReward reward2 = new RandomAdvOrisonReward(drop.amount);
-                if (reward2.canAddToRewards())
-                    __instance.rewards.add(reward2);
-                else
-                    logger.error("RandomAdvOrisonReward.canAddToRewards() return false, drop second reward failed");
             }
         }
 

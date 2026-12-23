@@ -316,12 +316,13 @@ public final class Scenarios {
      */
     private static Scenario rewardsOfRooms() {
         String setup = "Get ReEvolution. Drop chance 1. Advanced chance: monster 1, elite 0, boss 1, treasure 0. Make"
-                + " the combat rewards in each type of room. Then set the drop chance of a boss to 0 and make its"
-                + " rewards";
+                + " the combat rewards in each type of room. Then set the drop chances of an elite and a boss to 0 and"
+                + " make their rewards";
         String expected = "Monster: 3 (3 Advanced); elite: 3 (0 Advanced), 3 (3 Advanced); boss: 3 (3 Advanced);"
                 + " treasure: 3 (0 Advanced); combat in an event: 3 (3 Advanced); combat in an event without card"
                 + " rewards: none; combat in a room of another mod: 3 (3 Advanced); room of another mod: none;"
-                + " Neow: none; rest site: none; shop: none; boss with drop chance 0: none";
+                + " Neow: none; rest site: none; shop: none; elite with drop chance 0: 3 (3 Advanced); boss with drop"
+                + " chance 0: none";
         return new Scenario("common", "Bastion", false, setup, expected)
                 .relics(RE_EVOLUTION)
                 .step(s -> withDrops(c -> setDrops(c, 1F, 1F, 1F, 0F, 1F, 1F, 1F, 0F),
@@ -337,9 +338,11 @@ public final class Scenarios {
                                 + "; rest site: " + rewardsIn(new RestRoom())
                                 + "; shop: " + rewardsIn(new ShopRoom()))))
                 // With the settings of the first step, a boss gives the same rewards as a monster.
-                .step(s -> withDrops(c -> setDrops(c, 1F, 1F, 1F, 0F, 0F, 1F, 1F, 0F),
-                        () -> s.save("boss", rewardsAfterCombatIn(new MonsterRoomBoss()))))
-                .actual(s -> s.get("rooms") + "; boss with drop chance 0: " + s.get("boss"));
+                .step(s -> withDrops(c -> setDrops(c, 1F, 1F, 0F, 0F, 0F, 1F, 1F, 0F),
+                        () -> s.save("chance 0", "elite with drop chance 0: "
+                                + rewardsAfterCombatIn(new MonsterRoomElite())
+                                + "; boss with drop chance 0: " + rewardsAfterCombatIn(new MonsterRoomBoss()))))
+                .actual(s -> s.get("rooms") + "; " + s.get("chance 0"));
     }
 
     /** Gets the relics one after the other. Each relic changes the reward in a different way. */
