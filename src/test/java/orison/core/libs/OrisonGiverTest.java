@@ -61,6 +61,16 @@ public class OrisonGiverTest {
         assertTrue(OrisonGiver.pickByWeight(ITEMS, item -> 1, 0, false, random).isEmpty());
     }
 
+    /** A seed gives the same rewards only if the order of the picks stays the same. */
+    @Test
+    public void givesTheSameItemsForASeed() {
+        List<String> weighted = OrisonGiver.pickByWeight(ITEMS, item -> item.charAt(0) - 'a' + 1, 10, true, random);
+        assertEquals("bcdcddcbbb", String.join("", weighted));
+        List<String> shuffled = OrisonGiver.pickByWeight(Arrays.asList("a", "b", "c", "d", "e", "f", "g", "h"),
+                item -> 1, 8, false, random);
+        assertEquals("hdbagfec", String.join("", shuffled));
+    }
+
     /** A seed gives the same rewards only if each pick uses the random number generator once. */
     @Test
     public void usesOneRandomNumberForEachPick() {
