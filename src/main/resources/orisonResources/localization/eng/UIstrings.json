@@ -159,6 +159,9 @@
       "After playing this card, choose to #yUpgrade #b%d card(s) in the Draw Pile or Discard Pile."
     ]
   },
+  "${ModID}:ForgingAction": {
+    "TEXT": ["Select %d card to Upgrade", "Select %d cards to Upgrade"]
+  },
   "${ModID}:Healing": {
     "TEXT": [
       "Healing [${ModID}:HealingIcon]",
