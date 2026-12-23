@@ -4,6 +4,7 @@ import java.util.EnumSet;
 import java.util.Set;
 
 import com.megacrit.cardcrawl.dungeons.AbstractDungeon;
+import com.megacrit.cardcrawl.neow.NeowRoom;
 import com.megacrit.cardcrawl.rooms.AbstractRoom;
 import com.megacrit.cardcrawl.rooms.MonsterRoomBoss;
 import com.megacrit.cardcrawl.rooms.MonsterRoomElite;
@@ -83,7 +84,9 @@ public final class OrisonDrop {
             return RoomType.BOSS;
         if (room instanceof MonsterRoomElite)
             return RoomType.ELITE;
-        if (room == null || room instanceof TreasureRoomBoss || room instanceof RestRoom || room instanceof ShopRoom)
+        // The potion reward of Neow opens the combat reward screen, but there was no combat.
+        if (room == null || room instanceof NeowRoom || room instanceof TreasureRoomBoss || room instanceof RestRoom
+                || room instanceof ShopRoom)
             return RoomType.OTHER;
         // The room of a combat in an event is not a MonsterRoom.
         return room.event == null || !room.event.noCardsInRewards ? RoomType.MONSTER : RoomType.OTHER;

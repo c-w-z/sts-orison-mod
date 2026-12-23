@@ -10,6 +10,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.TreeSet;
 import java.util.UUID;
+import java.util.function.Consumer;
 import java.util.function.Predicate;
 import java.util.function.Supplier;
 import java.util.function.ToIntFunction;
@@ -34,6 +35,7 @@ import com.megacrit.cardcrawl.dungeons.AbstractDungeon;
 import com.megacrit.cardcrawl.events.exordium.Mushrooms;
 import com.megacrit.cardcrawl.helpers.CardLibrary;
 import com.megacrit.cardcrawl.monsters.AbstractMonster;
+import com.megacrit.cardcrawl.neow.NeowRoom;
 import com.megacrit.cardcrawl.powers.AbstractPower;
 import com.megacrit.cardcrawl.powers.ArtifactPower;
 import com.megacrit.cardcrawl.powers.DuplicationPower;
@@ -124,6 +126,7 @@ public final class Scenarios {
         all.add(deusExMachinaReplacement());
         all.add(advancedRewardRarity());
         all.add(rewardsOfRooms());
+        all.add(rewardsWithRelics());
         return all;
     }
 
@@ -132,8 +135,11 @@ public final class Scenarios {
     // The suite is made when the mod loads, before the game can load a relic class, so the IDs do not come from the
     // relic classes.
     private static final String APRIL_TRIBUTE = OrisonMod.makeID("AprilTribute");
+    private static final String BURIAL_GROUNDS_SIGHS = OrisonMod.makeID("BurialGroundsSighs");
     private static final String DEUS_EX_MACHINA = OrisonMod.makeID("DeusExMachina");
     private static final String RE_EVOLUTION = OrisonMod.makeID("ReEvolution");
+    private static final String TWISTED_TWINS_BLACK = OrisonMod.makeID("TwistedTwinsBlack");
+    private static final String TWISTED_TWINS_WHITE = OrisonMod.makeID("TwistedTwinsWhite");
     private static final String UNSTAINED_CHRONICLE = OrisonMod.makeID("UnstainedChronicle");
 
     /**
@@ -305,40 +311,66 @@ public final class Scenarios {
 
     /**
      * Makes the combat rewards in each type of room. The advanced chances differ between the types, so a room with the
-     * settings of another type fails. The scenario puts the settings and the room back.
+     * settings of another type fails.
      */
     private static Scenario rewardsOfRooms() {
         String setup = "Get ReEvolution. Drop chance 1. Advanced chance: monster 1, elite 0, boss 1, treasure 0. Make"
                 + " the combat rewards in each type of room";
-        String expected = "Monster: Advanced 3; elite: Advanced 0, Advanced 3; boss: Advanced 3; treasure: Advanced 0;"
-                + " combat in an event: Advanced 3; event without card rewards: none; rest site: none; shop: none";
+        String expected = "Monster: 3 (3 Advanced); elite: 3 (0 Advanced), 3 (3 Advanced); boss: 3 (3 Advanced);"
+                + " treasure: 3 (0 Advanced); combat in an event: 3 (3 Advanced); event without card rewards: none;"
+                + " Neow: none; rest site: none; shop: none";
         return new Scenario("common", "Bastion", false, setup, expected)
                 .relics(RE_EVOLUTION)
-                .step(s -> {
-                    JsonConfigData old = JsonConfig.getConfig().copy();
-                    AbstractRoom oldRoom = AbstractDungeon.currMapNode.room;
-                    try {
-                        JsonConfig.edit(c -> setDrops(c, 1F, 1F, 1F, 0F, 1F, 1F, 1F, 0F));
-                        s.save("result", "Monster: " + rewardsIn(new MonsterRoom())
+                .step(s -> withDrops(c -> setDrops(c, 1F, 1F, 1F, 0F, 1F, 1F, 1F, 0F),
+                        () -> s.save("result", "Monster: " + rewardsIn(new MonsterRoom())
                                 + "; elite: " + rewardsIn(new MonsterRoomElite())
                                 + "; boss: " + rewardsIn(new MonsterRoomBoss())
                                 + "; treasure: " + rewardsIn(new TreasureRoom())
                                 + "; combat in an event: " + rewardsIn(eventRoom(false))
                                 + "; event without card rewards: " + rewardsIn(eventRoom(true))
+                                + "; Neow: " + rewardsIn(new NeowRoom(true))
                                 + "; rest site: " + rewardsIn(new RestRoom())
-                                + "; shop: " + rewardsIn(new ShopRoom()));
-                    } finally {
-                        AbstractDungeon.currMapNode.room = oldRoom;
-                        AbstractDungeon.combatRewardScreen.rewards.clear();
-                        AbstractDungeon.overlayMenu.proceedButton.hide();
-                        JsonConfig.edit(c -> setDrops(c,
-                                old.MONSTER_DROP_ORISON_CHANCE, old.MONSTER_DROP_ORISON_ADV_CHANCE,
-                                old.ELITE_DROP_ORISON_CHANCE, old.ELITE_DROP_ORISON_ADV_CHANCE,
-                                old.BOSS_DROP_ORISON_CHANCE, old.BOSS_DROP_ORISON_ADV_CHANCE,
-                                old.TREASURE_DROP_ORISON_CHANCE, old.TREASURE_DROP_ORISON_ADV_CHANCE));
-                    }
-                })
+                                + "; shop: " + rewardsIn(new ShopRoom()))))
                 .actual(s -> s.get("result"));
+    }
+
+    /** Gets the relics one after the other. Each relic changes the reward in a different way. */
+    private static Scenario rewardsWithRelics() {
+        String setup = "Drop chance 0. Make the combat rewards in a monster room with no relic, then get Burial Ground's"
+                + " Sighs, Twisted Twins: White and Twisted Twins: Black, and make the rewards after each relic";
+        String expected = "No relic: none; Sighs: 3 (0 Advanced), treasure: none; White: 4 (0 Advanced);"
+                + " Black: 2 (0 Advanced)";
+        return new Scenario("common", "Bastion", false, setup, expected)
+                .step(s -> withDrops(c -> setDrops(c, 0F, 0F, 0F, 0F, 0F, 0F, 0F, 0F), () -> {
+                    String result = "No relic: " + rewardsIn(new MonsterRoom());
+                    GameTest.obtainRelic(BURIAL_GROUNDS_SIGHS);
+                    result += "; Sighs: " + rewardsIn(new MonsterRoom()) + ", treasure: " + rewardsIn(new TreasureRoom());
+                    GameTest.obtainRelic(TWISTED_TWINS_WHITE);
+                    result += "; White: " + rewardsIn(new MonsterRoom());
+                    GameTest.obtainRelic(TWISTED_TWINS_BLACK);
+                    result += "; Black: " + rewardsIn(new MonsterRoom());
+                    s.save("result", result);
+                }))
+                .actual(s -> s.get("result"));
+    }
+
+    /** Runs the action with changed drop settings. Then it puts the settings, the room and the reward screen back. */
+    private static void withDrops(Consumer<JsonConfigData> change, Runnable action) {
+        JsonConfigData old = JsonConfig.getConfig().copy();
+        AbstractRoom oldRoom = AbstractDungeon.currMapNode.room;
+        try {
+            JsonConfig.edit(change);
+            action.run();
+        } finally {
+            AbstractDungeon.currMapNode.room = oldRoom;
+            AbstractDungeon.combatRewardScreen.rewards.clear();
+            AbstractDungeon.overlayMenu.proceedButton.hide();
+            JsonConfig.edit(c -> setDrops(c,
+                    old.MONSTER_DROP_ORISON_CHANCE, old.MONSTER_DROP_ORISON_ADV_CHANCE,
+                    old.ELITE_DROP_ORISON_CHANCE, old.ELITE_DROP_ORISON_ADV_CHANCE,
+                    old.BOSS_DROP_ORISON_CHANCE, old.BOSS_DROP_ORISON_ADV_CHANCE,
+                    old.TREASURE_DROP_ORISON_CHANCE, old.TREASURE_DROP_ORISON_ADV_CHANCE));
+        }
     }
 
     private static void setDrops(JsonConfigData config, float monster, float monsterAdv, float elite, float eliteAdv,
@@ -361,7 +393,7 @@ public final class Scenarios {
         return room;
     }
 
-    /** The number of Advanced Orisons in each Orison reward that the combat reward screen makes in the room. */
+    /** The number of Orisons in each Orison reward that the combat reward screen makes in the room. */
     private static String rewardsIn(AbstractRoom room) {
         AbstractDungeon.currMapNode.room = room;
         AbstractDungeon.combatRewardScreen.setupItemReward();
@@ -370,7 +402,7 @@ public final class Scenarios {
             if (!(reward instanceof RandomOrisonReward))
                 continue;
             List<AbstractOrison> orisons = ReflectionHacks.getPrivate(reward, AbstractOrisonReward.class, "orisons");
-            rewards.add("Advanced " + orisons.stream().filter(o -> o.adv).count());
+            rewards.add(orisons.size() + " (" + orisons.stream().filter(o -> o.adv).count() + " Advanced)");
         }
         return rewards.isEmpty() ? "none" : String.join(", ", rewards);
     }
