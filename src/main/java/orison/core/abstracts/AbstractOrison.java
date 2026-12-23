@@ -175,6 +175,7 @@ public abstract class AbstractOrison extends AbstractCardModifier implements AtS
         return id;
     }
 
+    /** True if the settings let the card get a new Orison. A card keeps the Orison that it has. */
     public static boolean canAttachOrison(AbstractCard card) {
         JsonConfigData settings = JsonConfig.getConfig();
         if (!settings.CAN_ATTACH_ON_UNPLAYABLE_CARD && card.cost < -1)
@@ -201,8 +202,8 @@ public abstract class AbstractOrison extends AbstractCardModifier implements AtS
 
     @Override
     public boolean shouldApply(AbstractCard card) {
-        if (!canAttachOrison(card))
-            return false;
+        // BaseMod also calls this method for a copy and a loaded save of a card. A check of canAttachOrison() here
+        // removes an Orison that the card already had.
         removeAllOrisons(card);
         return true;
     }
