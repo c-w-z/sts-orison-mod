@@ -10,28 +10,15 @@ import com.evacipated.cardcrawl.modthespire.lib.SpireInsertPatch;
 import com.evacipated.cardcrawl.modthespire.lib.SpirePatch2;
 import com.evacipated.cardcrawl.modthespire.lib.SpirePostfixPatch;
 import com.evacipated.cardcrawl.modthespire.lib.SpirePrefixPatch;
-import com.megacrit.cardcrawl.dungeons.AbstractDungeon;
 import com.megacrit.cardcrawl.rewards.RewardItem;
 import com.megacrit.cardcrawl.rewards.RewardItem.RewardType;
-import com.megacrit.cardcrawl.rooms.AbstractRoom;
-import com.megacrit.cardcrawl.rooms.MonsterRoomBoss;
-import com.megacrit.cardcrawl.rooms.MonsterRoomElite;
-import com.megacrit.cardcrawl.rooms.RestRoom;
-import com.megacrit.cardcrawl.rooms.ShopRoom;
-import com.megacrit.cardcrawl.rooms.TreasureRoom;
-import com.megacrit.cardcrawl.rooms.TreasureRoomBoss;
 import com.megacrit.cardcrawl.screens.CardRewardScreen;
 import com.megacrit.cardcrawl.screens.CombatRewardScreen;
 import com.megacrit.cardcrawl.ui.buttons.ProceedButton;
 
 import javassist.CtBehavior;
 import orison.core.abstracts.AbstractOrisonReward;
-import orison.core.configs.JsonConfig;
-import orison.core.configs.JsonConfigData;
-import orison.core.relics.BurialGroundsSighs;
-import orison.core.relics.ReEvolution;
-import orison.core.relics.TwistedTwinsBlack;
-import orison.core.relics.TwistedTwinsWhite;
+import orison.core.libs.OrisonDrop;
 import orison.core.rewards.RandomAdvOrisonReward;
 import orison.core.rewards.RandomOrisonReward;
 import orison.core.savables.OrisonRng;
@@ -60,29 +47,8 @@ public class OrisonRewardPatch {
 
         @SpireInsertPatch(locator = Locator.class)
         public static void Insert(CombatRewardScreen __instance) {
-            AbstractRoom room = AbstractDungeon.getCurrRoom();
-
-            JsonConfigData settings = JsonConfig.getConfig();
-            float chance = 0F;
-            boolean linked = false;
-
-            if (room instanceof TreasureRoom)
-                chance = settings.TREASURE_DROP_ORISON_CHANCE;
-            else if (room instanceof MonsterRoomBoss) {
-                chance = settings.BOSS_DROP_ORISON_CHANCE;
-                linked = settings.BOSS_DROP_ORISON_LINKED;
-            } else if (room instanceof MonsterRoomElite) {
-                chance = settings.ELITE_DROP_ORISON_CHANCE;
-                linked = settings.ELITE_DROP_ORISON_LINKED;
-            } else if (isAfterCombat()) {
-                chance = settings.MONSTER_DROP_ORISON_CHANCE;
-                linked = settings.MONSTER_DROP_ORISON_LINKED;
-            }
-
-            if (isAfterCombat() && AbstractDungeon.player.hasRelic(BurialGroundsSighs.ID))
-                chance = 1F;
-
-            if (!OrisonRng.get().randomBoolean(chance)) {
+            OrisonDrop drop = OrisonDrop.inCurrentRoom();
+            if (!OrisonRng.get().randomBoolean(drop.chance)) {
                 logger.info("OrisonRng rolled NOT to generate orison reward");
                 return;
             }
@@ -96,23 +62,17 @@ public class OrisonRewardPatch {
                     lastReward = null;
             }
 
-            int amount = 3;
-            if (AbstractDungeon.player.hasRelic(TwistedTwinsWhite.ID))
-                amount += 1;
-            if (AbstractDungeon.player.hasRelic(TwistedTwinsBlack.ID))
-                amount -= 2;
-
-            RandomOrisonReward reward = new RandomOrisonReward(amount);
+            RandomOrisonReward reward = new RandomOrisonReward(drop.amount, drop.advChance);
             if (reward.canAddToRewards()) {
                 __instance.rewards.add(reward);
-                if (linked && lastReward != null)
+                if (drop.linked && lastReward != null)
                     RewardLinkPatch.setRewardLink(reward, lastReward);
             } else {
                 logger.error("RandomOrisonReward.canAddToRewards() return false, drop reward failed");
             }
 
-            if (room instanceof MonsterRoomElite && AbstractDungeon.player.hasRelic(ReEvolution.ID)) {
-                RandomAdvOrisonReward reward2 = new RandomAdvOrisonReward(amount);
+            if (drop.extraAdvReward) {
+                RandomAdvOrisonReward reward2 = new RandomAdvOrisonReward(drop.amount);
                 if (reward2.canAddToRewards())
                     __instance.rewards.add(reward2);
                 else
@@ -127,18 +87,5 @@ public class OrisonRewardPatch {
                 return LineFinder.findInOrder(ctMethodToPatch, matcher);
             }
         }
-    }
-
-    public static boolean isAfterCombat() {
-        if (AbstractDungeon.currMapNode == null)
-            return false;
-        AbstractRoom room = AbstractDungeon.getCurrRoom();
-        if (room == null)
-            return false;
-        return (room.event == null || (room.event != null && !room.event.noCardsInRewards))
-                && !(room instanceof TreasureRoom)
-                && !(room instanceof TreasureRoomBoss)
-                && !(room instanceof RestRoom)
-                && !(room instanceof ShopRoom);
     }
 }

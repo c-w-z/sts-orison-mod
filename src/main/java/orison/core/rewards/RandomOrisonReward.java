@@ -11,17 +11,10 @@ import org.apache.logging.log4j.Logger;
 import com.badlogic.gdx.graphics.Texture;
 import com.megacrit.cardcrawl.cards.AbstractCard;
 import com.megacrit.cardcrawl.dungeons.AbstractDungeon;
-import com.megacrit.cardcrawl.rooms.AbstractRoom;
-import com.megacrit.cardcrawl.rooms.MonsterRoom;
-import com.megacrit.cardcrawl.rooms.MonsterRoomBoss;
-import com.megacrit.cardcrawl.rooms.MonsterRoomElite;
-import com.megacrit.cardcrawl.rooms.TreasureRoom;
 
 import basemod.Pair;
 import orison.core.abstracts.AbstractOrison;
 import orison.core.abstracts.AbstractOrisonReward;
-import orison.core.configs.JsonConfig;
-import orison.core.configs.JsonConfigData;
 import orison.core.libs.OrisonGiver;
 import orison.core.patches.RewardTypePatch;
 import orison.core.savables.OrisonRng;
@@ -38,11 +31,12 @@ public class RandomOrisonReward extends AbstractOrisonReward {
     public boolean adv;
     public int amount;
 
-    public RandomOrisonReward(int amount) {
-        this(ICON, TYPE, amount, false);
+    /** @param advChance the chance of each Orison to become Advanced after the roll */
+    public RandomOrisonReward(int amount, float advChance) {
+        this(ICON, TYPE, amount, false, advChance);
     }
 
-    public RandomOrisonReward(Texture icon, RewardType type, int amount, boolean adv) {
+    protected RandomOrisonReward(Texture icon, RewardType type, int amount, boolean adv, float advChance) {
         super(icon, type);
         this.amount = amount;
         this.adv = adv;
@@ -71,18 +65,6 @@ public class RandomOrisonReward extends AbstractOrisonReward {
         cardsToApplyOrison = new ArrayList<>();
         cardsToApplyOrison.addAll(noOrisoCards);
         cardsToApplyOrison.addAll(withOrisoCards);
-
-        AbstractRoom room = AbstractDungeon.getCurrRoom();
-        JsonConfigData settings = JsonConfig.getConfig();
-        float advChance = 0F;
-        if (room instanceof MonsterRoomBoss)
-            advChance = settings.BOSS_DROP_ORISON_ADV_CHANCE;
-        else if (room instanceof MonsterRoomElite)
-            advChance = settings.ELITE_DROP_ORISON_ADV_CHANCE;
-        else if (room instanceof MonsterRoom)
-            advChance = settings.MONSTER_DROP_ORISON_ADV_CHANCE;
-        else if (room instanceof TreasureRoom)
-            advChance = settings.TREASURE_DROP_ORISON_ADV_CHANCE;
 
         for (AbstractOrison o : orisons) {
             if (!o.adv)

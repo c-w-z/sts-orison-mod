@@ -31,6 +31,7 @@ import com.megacrit.cardcrawl.cards.status.Wound;
 import com.megacrit.cardcrawl.characters.AbstractPlayer;
 import com.megacrit.cardcrawl.core.AbstractCreature;
 import com.megacrit.cardcrawl.dungeons.AbstractDungeon;
+import com.megacrit.cardcrawl.events.exordium.Mushrooms;
 import com.megacrit.cardcrawl.helpers.CardLibrary;
 import com.megacrit.cardcrawl.monsters.AbstractMonster;
 import com.megacrit.cardcrawl.powers.AbstractPower;
@@ -42,8 +43,16 @@ import com.megacrit.cardcrawl.powers.ThornsPower;
 import com.megacrit.cardcrawl.powers.VulnerablePower;
 import com.megacrit.cardcrawl.powers.WeakPower;
 import com.megacrit.cardcrawl.relics.AbstractRelic;
+import com.megacrit.cardcrawl.rewards.RewardItem;
+import com.megacrit.cardcrawl.rooms.AbstractRoom;
 import com.megacrit.cardcrawl.rooms.CampfireUI;
+import com.megacrit.cardcrawl.rooms.EventRoom;
+import com.megacrit.cardcrawl.rooms.MonsterRoom;
+import com.megacrit.cardcrawl.rooms.MonsterRoomBoss;
+import com.megacrit.cardcrawl.rooms.MonsterRoomElite;
 import com.megacrit.cardcrawl.rooms.RestRoom;
+import com.megacrit.cardcrawl.rooms.ShopRoom;
+import com.megacrit.cardcrawl.rooms.TreasureRoom;
 import com.megacrit.cardcrawl.ui.campfire.AbstractCampfireOption;
 import com.megacrit.cardcrawl.ui.campfire.SmithOption;
 import com.megacrit.cardcrawl.ui.panels.EnergyPanel;
@@ -55,6 +64,8 @@ import orison.core.OrisonMod;
 import orison.core.abstracts.AbstractOrison;
 import orison.core.abstracts.AbstractOrison.UseType;
 import orison.core.abstracts.AbstractOrisonReward;
+import orison.core.configs.JsonConfig;
+import orison.core.configs.JsonConfigData;
 import orison.core.interfaces.OrisonExtension;
 import orison.core.rewards.RandomAdvOrisonReward;
 import orison.core.rewards.RandomOrisonReward;
@@ -112,6 +123,7 @@ public final class Scenarios {
         all.add(deusExMachinaPreviewOrison());
         all.add(deusExMachinaReplacement());
         all.add(advancedRewardRarity());
+        all.add(rewardsOfRooms());
         return all;
     }
 
@@ -121,6 +133,7 @@ public final class Scenarios {
     // relic classes.
     private static final String APRIL_TRIBUTE = OrisonMod.makeID("AprilTribute");
     private static final String DEUS_EX_MACHINA = OrisonMod.makeID("DeusExMachina");
+    private static final String RE_EVOLUTION = OrisonMod.makeID("ReEvolution");
     private static final String UNSTAINED_CHRONICLE = OrisonMod.makeID("UnstainedChronicle");
 
     /**
@@ -224,7 +237,7 @@ public final class Scenarios {
                 })
                 .relics(DEUS_EX_MACHINA)
                 .step(s -> {
-                    RandomOrisonReward reward = new RandomOrisonReward(cards);
+                    RandomOrisonReward reward = new RandomOrisonReward(cards, 0F);
                     reward.claimReward();
                     List<AbstractOrison> orisons = ReflectionHacks.getPrivate(reward, AbstractOrisonReward.class,
                             "orisons");
@@ -288,6 +301,78 @@ public final class Scenarios {
                     }
                 })
                 .actual(s -> s.get("result"));
+    }
+
+    /**
+     * Makes the combat rewards in each type of room. The advanced chances differ between the types, so a room with the
+     * settings of another type fails. The scenario puts the settings and the room back.
+     */
+    private static Scenario rewardsOfRooms() {
+        String setup = "Get ReEvolution. Drop chance 1. Advanced chance: monster 1, elite 0, boss 1, treasure 0. Make"
+                + " the combat rewards in each type of room";
+        String expected = "Monster: Advanced 3; elite: Advanced 0, Advanced 3; boss: Advanced 3; treasure: Advanced 0;"
+                + " combat in an event: Advanced 3; event without card rewards: none; rest site: none; shop: none";
+        return new Scenario("common", "Bastion", false, setup, expected)
+                .relics(RE_EVOLUTION)
+                .step(s -> {
+                    JsonConfigData old = JsonConfig.getConfig().copy();
+                    AbstractRoom oldRoom = AbstractDungeon.currMapNode.room;
+                    try {
+                        JsonConfig.edit(c -> setDrops(c, 1F, 1F, 1F, 0F, 1F, 1F, 1F, 0F));
+                        s.save("result", "Monster: " + rewardsIn(new MonsterRoom())
+                                + "; elite: " + rewardsIn(new MonsterRoomElite())
+                                + "; boss: " + rewardsIn(new MonsterRoomBoss())
+                                + "; treasure: " + rewardsIn(new TreasureRoom())
+                                + "; combat in an event: " + rewardsIn(eventRoom(false))
+                                + "; event without card rewards: " + rewardsIn(eventRoom(true))
+                                + "; rest site: " + rewardsIn(new RestRoom())
+                                + "; shop: " + rewardsIn(new ShopRoom()));
+                    } finally {
+                        AbstractDungeon.currMapNode.room = oldRoom;
+                        AbstractDungeon.combatRewardScreen.rewards.clear();
+                        AbstractDungeon.overlayMenu.proceedButton.hide();
+                        JsonConfig.edit(c -> setDrops(c,
+                                old.MONSTER_DROP_ORISON_CHANCE, old.MONSTER_DROP_ORISON_ADV_CHANCE,
+                                old.ELITE_DROP_ORISON_CHANCE, old.ELITE_DROP_ORISON_ADV_CHANCE,
+                                old.BOSS_DROP_ORISON_CHANCE, old.BOSS_DROP_ORISON_ADV_CHANCE,
+                                old.TREASURE_DROP_ORISON_CHANCE, old.TREASURE_DROP_ORISON_ADV_CHANCE));
+                    }
+                })
+                .actual(s -> s.get("result"));
+    }
+
+    private static void setDrops(JsonConfigData config, float monster, float monsterAdv, float elite, float eliteAdv,
+            float boss, float bossAdv, float treasure, float treasureAdv) {
+        config.MONSTER_DROP_ORISON_CHANCE = monster;
+        config.MONSTER_DROP_ORISON_ADV_CHANCE = monsterAdv;
+        config.ELITE_DROP_ORISON_CHANCE = elite;
+        config.ELITE_DROP_ORISON_ADV_CHANCE = eliteAdv;
+        config.BOSS_DROP_ORISON_CHANCE = boss;
+        config.BOSS_DROP_ORISON_ADV_CHANCE = bossAdv;
+        config.TREASURE_DROP_ORISON_CHANCE = treasure;
+        config.TREASURE_DROP_ORISON_ADV_CHANCE = treasureAdv;
+    }
+
+    /** The room of an event that can start a combat. The room stays an EventRoom in the combat. */
+    private static AbstractRoom eventRoom(boolean noCardsInRewards) {
+        EventRoom room = new EventRoom();
+        room.event = new Mushrooms();
+        room.event.noCardsInRewards = noCardsInRewards;
+        return room;
+    }
+
+    /** The number of Advanced Orisons in each Orison reward that the combat reward screen makes in the room. */
+    private static String rewardsIn(AbstractRoom room) {
+        AbstractDungeon.currMapNode.room = room;
+        AbstractDungeon.combatRewardScreen.setupItemReward();
+        List<String> rewards = new ArrayList<>();
+        for (RewardItem reward : AbstractDungeon.combatRewardScreen.rewards) {
+            if (!(reward instanceof RandomOrisonReward))
+                continue;
+            List<AbstractOrison> orisons = ReflectionHacks.getPrivate(reward, AbstractOrisonReward.class, "orisons");
+            rewards.add("Advanced " + orisons.stream().filter(o -> o.adv).count());
+        }
+        return rewards.isEmpty() ? "none" : String.join(", ", rewards);
     }
 
     /** What ShowCardAndObtainEffect and FastCardObtainEffect do when their card gets to the deck. */
