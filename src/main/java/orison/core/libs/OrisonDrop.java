@@ -41,7 +41,7 @@ public final class OrisonDrop {
         TWISTED_TWINS_WHITE
     }
 
-    /** The chance that the room drops Orison rewards. */
+    /** The chance that the room drops the normal Orison reward. */
     public final float chance;
     /** The chance of each normal Orison in the reward to become Advanced. */
     public final float advChance;
@@ -49,7 +49,7 @@ public final class OrisonDrop {
     public final boolean linked;
     /** The number of Orisons in each reward. */
     public final int amount;
-    /** True if the drop has a second reward, with only Advanced Orisons. */
+    /** True if the room also drops a reward with only Advanced Orisons. It does not depend on {@link #chance}. */
     public final boolean extraAdvReward;
 
     private OrisonDrop(float chance, float advChance, boolean linked, int amount, boolean extraAdvReward) {
