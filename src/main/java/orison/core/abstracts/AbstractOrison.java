@@ -220,11 +220,15 @@ public abstract class AbstractOrison extends AbstractCardModifier implements AtS
         if (!settings.showUseSummary())
             return desc;
 
+        boolean disabled = isDisabled();
+        if (type == UseType.INFINITE)
+            return desc + uiStrings.TEXT_DICT.get(disabled ? "DISABLED" : type.name());
+
         int limit = getUseLimit();
         int remaining = uses.remaining(type, limit);
-        if (type == UseType.INFINITE)
-            return desc + uiStrings.TEXT_DICT.get(remaining > 0 ? type.name() : "DISABLED");
-        return desc + String.format(uiStrings.TEXT_DICT.get(type.name()), limit, remaining);
+        desc += String.format(uiStrings.TEXT_DICT.get(type.name()), limit, remaining);
+        // April Tribute can disable an Orison that has uses left.
+        return disabled && remaining > 0 ? desc + uiStrings.TEXT_DICT.get("DISABLED") : desc;
     }
 
     public abstract String getTitle();
