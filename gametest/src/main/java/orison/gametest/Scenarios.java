@@ -145,9 +145,13 @@ public final class Scenarios {
         all.add(nourishingMother(false, 1));
         all.add(nourishingMother(true, 2));
         all.add(nourishingMotherWithoutCard());
-        all.add(lexEvent("LexGenis", 0, "[Bash: LexGenis]", 8, "Bash"));
-        all.add(lexEvent("LexVolis", 1, "[Bash: LexVolis]", 8, "Bash"));
-        all.add(lexEvent("LexGenis", 2, "[Bash: LexGenis, Strike: LexVolis]", 40, "Bash", "Strike"));
+        all.add(lexEvent("LexGenis", 0, "[Bash: LexGenis]", 80, 0, 8, "Bash"));
+        all.add(lexEvent("LexVolis", 1, "[Bash: LexVolis]", 80, 0, 8, "Bash"));
+        all.add(lexEvent("LexGenis", 2, "[Bash: LexGenis, Strike: LexVolis]", 80, 0, 40, "Bash", "Strike"));
+        // The player pays the loss that the option shows, not 10% of the new Max HP.
+        all.add(lexEvent("LexGenis", 0, "[Bash: LexGenis]", 80, 5, 8, "Bash"));
+        // The player keeps 1 Max HP.
+        all.add(lexEvent("LexGenis", 0, "[Bash: LexGenis]", 1, 0, 0, "Bash"));
         all.add(lexEventLocked(1, "[enabled, enabled, disabled, enabled]"));
         all.add(lexEventLocked(0, "[disabled, disabled, disabled, enabled]"));
         return all;
@@ -214,25 +218,37 @@ public final class Scenarios {
     /**
      * The first options of the event attach one Orison each, and the next option attaches all of them.
      *
+     * @param maxHp the Max HP when the player goes into the event
+     * @param maxHpGain the Max HP that the player gains in the event before the click
      * @param picks the card to click in each selection screen. A card that got an Orison is no choice in the next one
      */
-    private static Scenario lexEvent(String orison, int option, String orisons, int maxHpLoss, String... picks) {
-        String setup = "Deck: Wound, Strike, Bash with Lex Genis, Anger. Win the combat. In the Lex event, click option "
+    private static Scenario lexEvent(String orison, int option, String orisons, int maxHp, int maxHpGain,
+            int maxHpLoss, String... picks) {
+        String setup = "Deck: Wound, Strike, Bash with Bastion, Anger. Win the combat. Go into the Lex event with "
+                + maxHp + " Max HP" + (maxHpGain > 0 ? ", gain " + maxHpGain + " Max HP" : "") + ", click option "
                 + (option + 1) + ", then " + String.join(", then ", picks);
         String expected = "Options [enabled, enabled, enabled, enabled], choices "
                 + (picks.length == 1 ? "[[Anger, Bash, Strike]]" : "[[Anger, Bash, Strike], [Anger, Strike]]")
-                + ", Orisons " + orisons + ", Max HP -" + maxHpLoss;
+                + ", Orisons " + orisons + ", shown Max HP loss " + maxHpLoss + ", real Max HP loss " + maxHpLoss;
         Scenario scenario = new Scenario("event", orison, false, setup, expected)
                 .deck(s -> {
                     AbstractCard bash = new Bash();
-                    CardModifierManager.addModifier(bash, OrisonLib.getOrison(OrisonMod.makeID("LexGenis"), false));
+                    CardModifierManager.addModifier(bash, OrisonLib.getOrison(OrisonMod.makeID("Bastion"), false));
                     return new ArrayList<>(Arrays.asList(new Wound(), new Strike_Red(), bash, new Anger()));
                 })
                 .step(s -> winCombat())
-                .afterCombat(s -> GameTest.enterRoom(new TestEventRoom(LexEvent::new)))
+                .afterCombat(s -> {
+                    player().maxHealth = maxHp;
+                    player().currentHealth = maxHp;
+                    GameTest.enterRoom(new TestEventRoom(LexEvent::new));
+                })
                 .atEvent(s -> {
                     s.observe("options", eventOptions());
                     s.save("choices", new ArrayList<String>());
+                    // The loss is the only number in the text of the option. The text also holds color codes.
+                    s.save("shown", eventOption(option).msg.replaceAll("\\[#[^\\]]*\\]", "").replaceAll("\\D", ""));
+                    if (maxHpGain > 0)
+                        player().increaseMaxHp(maxHpGain, false);
                     s.save("max HP", player().maxHealth);
                     clickEventOption(option);
                 });
@@ -247,7 +263,8 @@ public final class Scenarios {
                 + ", Orisons " + sorted(player().masterDeck.group.stream().filter(Scenarios::hasOrison)
                         .map(c -> c.originalName + ": " + orisonOf(c).id.replaceFirst("^.*:", ""))
                         .collect(Collectors.toList()))
-                + ", Max HP " + signed(player().maxHealth - s.getInt("max HP")));
+                + ", shown Max HP loss " + s.get("shown") + ", real Max HP loss "
+                + (s.getInt("max HP") - player().maxHealth));
     }
 
     /** An option is locked when the deck has fewer cards that can have an Orison than the option attaches Orisons. */
@@ -272,9 +289,12 @@ public final class Scenarios {
                 .map(o -> o.isDisabled ? "disabled" : "enabled").collect(Collectors.toList()).toString();
     }
 
+    private static LargeDialogOptionButton eventOption(int index) {
+        return AbstractDungeon.getCurrRoom().event.imageEventText.optionList.get(index);
+    }
+
     private static void clickEventOption(int index) {
-        LargeDialogOptionButton option = AbstractDungeon.getCurrRoom().event.imageEventText.optionList.get(index);
-        Mouse.click(option.hb);
+        Mouse.click(eventOption(index).hb);
     }
 
     /**

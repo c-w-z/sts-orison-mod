@@ -46,6 +46,10 @@ public class LexEvent extends AbstractImageEvent {
         INTRO, SELECT, RESULT
     }
 
+    // The options show these losses, so a potion that changes the Max HP during the event does not change them.
+    private final int oneMaxHpLoss = maxHpLoss(ONE_MAX_HP_PERCENT);
+    private final int allMaxHpLoss = maxHpLoss(ALL_MAX_HP_PERCENT);
+
     private CurScreen screen = CurScreen.INTRO;
     private final OrisonOfferScreen offerScreen = new OrisonOfferScreen();
     /** The indexes in ORISONS that the player chooses a card for. */
@@ -57,22 +61,23 @@ public class LexEvent extends AbstractImageEvent {
         super(eventStrings.NAME, DESCRIPTIONS[0], makeEventPath("NourishingMother.png"));
         int cards = OrisonOfferScreen.cards().size();
         for (int i = 0; i < ORISONS.size(); i++)
-            setOrisonOption(OPTIONS[FIRST_ORISON_TEXT + 2 * i], ONE_MAX_HP_PERCENT, 1, cards);
+            setOrisonOption(OPTIONS[FIRST_ORISON_TEXT + 2 * i], oneMaxHpLoss, 1, cards);
         // A card can have only one Orison.
-        setOrisonOption(OPTIONS[TAKE_ALL], ALL_MAX_HP_PERCENT, ORISONS.size(), cards);
+        setOrisonOption(OPTIONS[TAKE_ALL], allMaxHpLoss, ORISONS.size(), cards);
         imageEventText.setDialogOption(OPTIONS[LEAVE]);
     }
 
-    private void setOrisonOption(String text, int maxHpPercent, int cardsNeeded, int cards) {
+    private void setOrisonOption(String text, int maxHpLoss, int cardsNeeded, int cards) {
         if (cards >= cardsNeeded)
-            imageEventText.setDialogOption(String.format(text, maxHpLoss(maxHpPercent)));
+            imageEventText.setDialogOption(String.format(text, maxHpLoss));
         else
             imageEventText.setDialogOption(String.format(OPTIONS[LOCKED], cardsNeeded), true);
     }
 
-    /** Rounds up, as the events of the game do. */
+    /** Rounds up, but leaves 1 Max HP, as the events of the game do. */
     private static int maxHpLoss(int percent) {
-        return (AbstractDungeon.player.maxHealth * percent + 99) / 100;
+        int maxHealth = AbstractDungeon.player.maxHealth;
+        return Math.min((maxHealth * percent + 99) / 100, maxHealth - 1);
     }
 
     @Override
@@ -82,11 +87,11 @@ public class LexEvent extends AbstractImageEvent {
         } else if (screen == CurScreen.INTRO) {
             if (buttonPressed < ORISONS.size()) {
                 toChoose.add(buttonPressed);
-                pay(ONE_MAX_HP_PERCENT, "Lex " + buttonPressed);
+                pay(oneMaxHpLoss, "Lex " + buttonPressed);
             } else if (buttonPressed == ORISONS.size()) {
                 for (int i = 0; i < ORISONS.size(); i++)
                     toChoose.add(i);
-                pay(ALL_MAX_HP_PERCENT, "All");
+                pay(allMaxHpLoss, "All");
             } else {
                 logMetricIgnored(ID);
                 openMap();
@@ -94,10 +99,9 @@ public class LexEvent extends AbstractImageEvent {
         }
     }
 
-    private void pay(int maxHpPercent, String choice) {
-        int loss = maxHpLoss(maxHpPercent);
-        AbstractDungeon.player.decreaseMaxHealth(loss);
-        logMetricMaxHPLoss(ID, choice, loss);
+    private void pay(int maxHpLoss, String choice) {
+        AbstractDungeon.player.decreaseMaxHealth(maxHpLoss);
+        logMetricMaxHPLoss(ID, choice, maxHpLoss);
         imageEventText.updateBodyText(DESCRIPTIONS[1]);
         imageEventText.clearAllDialogs();
         screen = CurScreen.SELECT;
