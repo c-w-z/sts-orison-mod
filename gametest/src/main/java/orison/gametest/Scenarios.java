@@ -1033,9 +1033,12 @@ public final class Scenarios {
                 .useLimits(normalType, normalLimit, advancedType, advancedLimit);
     }
 
+    /** Only a tooltip that must end with the text for unlimited uses can contain that text. */
     private static String tooltipError(AbstractCard card, String suffix) {
         String tooltip = orisonOf(card).additionalTooltips(card).get(0).description;
-        return tooltip.endsWith(suffix) ? "" : "; unexpected tooltip: " + tooltip;
+        String unlimited = useText("INFINITE");
+        boolean matches = tooltip.endsWith(suffix) && (suffix.equals(unlimited) || !tooltip.contains(unlimited));
+        return matches ? "" : "; unexpected tooltip: " + tooltip;
     }
 
     /** Adds the Block that the last play gave to the list "blocks". */
