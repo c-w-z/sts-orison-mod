@@ -3,9 +3,9 @@ package orison.core.relics;
 import static orison.core.OrisonMod.makeID;
 
 import orison.core.abstracts.AbstractOrisonRelic;
-import orison.core.patches.OrisonRewardPatch;
+import orison.core.libs.OrisonDrop;
 
-/** @see OrisonRewardPatch */
+/** @see OrisonDrop */
 public class TwistedTwinsWhite extends AbstractOrisonRelic {
 
     public static final String ID = makeID(TwistedTwinsWhite.class.getSimpleName());

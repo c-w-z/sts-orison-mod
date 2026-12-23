@@ -5,9 +5,9 @@ import static orison.core.OrisonMod.makeID;
 import com.megacrit.cardcrawl.dungeons.AbstractDungeon;
 
 import orison.core.abstracts.AbstractOrisonRelic;
-import orison.core.patches.OrisonRewardPatch;
+import orison.core.libs.OrisonDrop;
 
-/** @see OrisonRewardPatch */
+/** @see OrisonDrop */
 public class TwistedTwinsBlack extends AbstractOrisonRelic {
 
     public static final String ID = makeID(TwistedTwinsBlack.class.getSimpleName());

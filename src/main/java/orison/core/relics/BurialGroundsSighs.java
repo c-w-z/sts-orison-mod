@@ -5,9 +5,9 @@ import static orison.core.OrisonMod.makeID;
 import orison.core.abstracts.AbstractOrisonRelic;
 import orison.core.configs.JsonConfig;
 import orison.core.configs.JsonConfigData;
-import orison.core.patches.OrisonRewardPatch;
+import orison.core.libs.OrisonDrop;
 
-/** @see OrisonRewardPatch.CombatRewardScreenPatch */
+/** @see OrisonDrop */
 public class BurialGroundsSighs extends AbstractOrisonRelic {
 
     public static final String ID = makeID(BurialGroundsSighs.class.getSimpleName());

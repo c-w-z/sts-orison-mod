@@ -13,6 +13,6 @@ public class RandomAdvOrisonReward extends RandomOrisonReward {
     private static final Texture ICON = TexLoader.getTexture(makeRewardPath(TYPE.name() + ".png"));
 
     public RandomAdvOrisonReward(int amount) {
-        super(ICON, TYPE, amount, true);
+        super(ICON, TYPE, amount, true, 0F);
     }
 }
