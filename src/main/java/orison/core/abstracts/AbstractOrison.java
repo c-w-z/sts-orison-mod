@@ -67,8 +67,7 @@ public abstract class AbstractOrison extends AbstractCardModifier implements AtS
 
     public final OrisonSettings settings;
 
-    protected int usesThisTurn = 0;
-    protected int usesThisBattle = 0;
+    private final OrisonUses uses = new OrisonUses();
 
     protected AbstractOrison(String id, OrisonSettings settings, boolean hasAdv, boolean hasDisabledImg, boolean adv) {
         this.id = id;
@@ -92,22 +91,11 @@ public abstract class AbstractOrison extends AbstractCardModifier implements AtS
     }
 
     public boolean isDisabled() {
-        if (AbstractDungeon.player != null && AbstractDungeon.player.hasRelic(AprilTribute.ID) && usesThisTurn >= 1)
-            return true;
-        return remainingUses(getUseType(), getUseLimit()) <= 0;
+        return uses.isDisabled(getUseType(), getUseLimit(), hasAprilTribute());
     }
 
-    private int remainingUses(UseType type, int limit) {
-        switch (type) {
-            case FINITE_TURN:
-                return limit - usesThisTurn;
-            case FINITE_BATTLE:
-                return limit - usesThisBattle;
-            case INFINITE:
-                return limit;
-            default:
-                throw new AssertionError(type);
-        }
+    private static boolean hasAprilTribute() {
+        return AbstractDungeon.player != null && AbstractDungeon.player.hasRelic(AprilTribute.ID);
     }
 
     public final float getRarity() {
@@ -144,21 +132,20 @@ public abstract class AbstractOrison extends AbstractCardModifier implements AtS
 
     public int getModifiedValue(int index) {
         int base = getValue(index);
-        if (AbstractDungeon.player != null && AbstractDungeon.player.hasRelic(AprilTribute.ID))
+        if (hasAprilTribute())
             base *= 2;
         return base;
     }
 
     @Override
     public boolean onBattleStart(AbstractCard card) {
-        usesThisTurn = 0;
-        usesThisBattle = 0;
+        uses.startBattle();
         return false;
     }
 
     @Override
     public void atStartOfTurn(AbstractCard card, CardGroup group) {
-        usesThisTurn = 0;
+        uses.startTurn();
     }
 
     @Override
@@ -167,8 +154,7 @@ public abstract class AbstractOrison extends AbstractCardModifier implements AtS
         if (isDisabled())
             return;
         takeEffectOnUse(card, target, action);
-        usesThisTurn++;
-        usesThisBattle++;
+        uses.add();
     }
 
     protected abstract void takeEffectOnUse(AbstractCard card, AbstractCreature target, UseCardAction action);
@@ -235,7 +221,7 @@ public abstract class AbstractOrison extends AbstractCardModifier implements AtS
             return desc;
 
         int limit = getUseLimit();
-        int remaining = remainingUses(type, limit);
+        int remaining = uses.remaining(type, limit);
         if (type == UseType.INFINITE)
             return desc + uiStrings.TEXT_DICT.get(remaining > 0 ? type.name() : "DISABLED");
         return desc + String.format(uiStrings.TEXT_DICT.get(type.name()), limit, remaining);
