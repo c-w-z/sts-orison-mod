@@ -58,13 +58,26 @@ public final class OrisonGiver {
      * @return an Orison that differs from each old one when the player gets it, or null if the pool has none
      */
     public static AbstractOrison rollReplacement(boolean adv, List<AbstractOrison> oldOrisons) {
-        List<AbstractOrison> orisons = rollFromPool(adv, 1, false, o -> {
-            for (AbstractOrison old : oldOrisons)
-                if (!isChange(old.id, old.adv, o.id, advWhenObtained(o)))
-                    return true;
-            return false;
-        });
+        List<AbstractOrison> orisons = rollFromPool(adv, 1, false, o -> !isReplacement(o, oldOrisons));
         return orisons.isEmpty() ? null : orisons.get(0);
+    }
+
+    /**
+     * True if the pool has an Orison with a rarity above 0 that can replace the old ones of a card. Then
+     * {@link #rollReplacement} does not return null. This method uses no random number.
+     */
+    public static boolean hasReplacement(boolean adv, List<AbstractOrison> oldOrisons) {
+        for (AbstractOrison o : pool(adv))
+            if (o.getRarity() > 0 && isReplacement(o, oldOrisons))
+                return true;
+        return false;
+    }
+
+    private static boolean isReplacement(AbstractOrison orison, List<AbstractOrison> oldOrisons) {
+        for (AbstractOrison old : oldOrisons)
+            if (!isChange(old.id, old.adv, orison.id, advWhenObtained(orison)))
+                return false;
+        return true;
     }
 
     /** Attaches a new Orison to a card. The caller checks {@link AbstractOrison#canAttachOrison}. */
@@ -89,7 +102,7 @@ public final class OrisonGiver {
     }
 
     /** Shows a new Orison on a copy of a card, next to the old Orison if the card has one. */
-    public static void show(AbstractCard copy, AbstractOrison orison) {
+    static void show(AbstractCard copy, AbstractOrison orison) {
         List<AbstractOrison> oldOrisons = OrisonHelper.getOrisons(copy);
         if (oldOrisons.isEmpty()) {
             attach(copy, orison);
@@ -117,16 +130,21 @@ public final class OrisonGiver {
 
     private static List<AbstractOrison> rollFromPool(boolean adv, int amount, boolean allowDup,
             Predicate<AbstractOrison> except) {
-        List<AbstractOrison> pool = new ArrayList<>();
-        for (OrisonExtension extension : orisonExtensions)
-            extension.addCommonOrisonsToPool(pool, adv);
-        pool.removeIf(Objects::isNull);
+        List<AbstractOrison> pool = pool(adv);
         pool.removeIf(except);
 
         List<AbstractOrison> orisons = pickByWeight(pool, AbstractOrison::getRarity, amount, allowDup,
                 OrisonRng.get());
         orisons.forEach(o -> logger.debug("rolled: " + o.id));
         return orisons;
+    }
+
+    private static List<AbstractOrison> pool(boolean adv) {
+        List<AbstractOrison> pool = new ArrayList<>();
+        for (OrisonExtension extension : orisonExtensions)
+            extension.addCommonOrisonsToPool(pool, adv);
+        pool.removeIf(Objects::isNull);
+        return pool;
     }
 
     /** True if a new Orison is Advanced when the player gets it. The relic can only make a normal form Advanced. */

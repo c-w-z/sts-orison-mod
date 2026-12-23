@@ -9,7 +9,8 @@
       "[Bottoms Up] #gChoose #g%d #gcard #gto #gattach #gOrison #g\"Adv. #gBirth.\" #rObtain #r%d #rrandom #rCurses.",
       "[Take a Sip] #gChoose #g%d #gcard #gto #gattach #gOrison #g\"Birth.\" #rObtain #r%d #rrandom #rCurse.",
       "[Leave]",
-      "[Move Forward]"
+      "[Move Forward]",
+      "[Locked] Requires: Card that can have an Orison"
     ]
   }
 }

@@ -14,12 +14,11 @@ import com.megacrit.cardcrawl.core.CardCrawlGame;
 import com.megacrit.cardcrawl.core.Settings;
 import com.megacrit.cardcrawl.dungeons.AbstractDungeon;
 import com.megacrit.cardcrawl.random.Random;
-import com.megacrit.cardcrawl.vfx.UpgradeShineEffect;
-import com.megacrit.cardcrawl.vfx.cardManip.ShowCardBrieflyEffect;
 
 import basemod.Pair;
 import basemod.abstracts.CustomReward;
 import orison.core.libs.OrisonGiver;
+import orison.core.libs.OrisonOffer;
 import orison.utils.OrisonHelper;
 
 public abstract class AbstractOrisonReward extends CustomReward {
@@ -28,16 +27,17 @@ public abstract class AbstractOrisonReward extends CustomReward {
     public static final String[] TEXT = CardCrawlGame.languagePack
             .getUIString(makeID(AbstractOrisonReward.class.getSimpleName())).TEXT;
 
-    protected List<AbstractOrison> orisons;
-    protected List<AbstractCard> cardsToApplyOrison;
-    protected ArrayList<AbstractCard> cardsToDisplay;
+    /** The options of the reward. A subclass adds them in its constructor. */
+    public final List<OrisonOffer> offers = new ArrayList<>();
+    // The previews of the offers, in the same order.
+    private ArrayList<AbstractCard> cardsToDisplay;
 
     public AbstractOrisonReward(Texture icon, RewardType type) {
         super(icon, TEXT[0], type);
     }
 
     public boolean canAddToRewards() {
-        return !orisons.isEmpty() && orisons.size() == cardsToApplyOrison.size();
+        return !offers.isEmpty();
     }
 
     @Override
@@ -57,28 +57,22 @@ public abstract class AbstractOrisonReward extends CustomReward {
             logger.error("discoveryCard NOT found in Orison Reward cards");
             return;
         }
-        OrisonGiver.attach(cardsToApplyOrison.get(i), orisons.get(i));
-        // 不知道為啥在AbstractDungeon.effectList加ShowCardBrieflyEffect沒有任何反應，要加在topLevelEffects
-        // 明明那些升級卡牌的事件是加在effectList的，很奇怪
-        // 也有可能是effectList會被CombatRewardScreen擋住？
-        AbstractDungeon.topLevelEffects.add(
-                new ShowCardBrieflyEffect(cardsToApplyOrison.get(i).makeStatEquivalentCopy(),
-                        Settings.WIDTH / 2F, Settings.HEIGHT / 2F));
-        AbstractDungeon.topLevelEffects.add(new UpgradeShineEffect(Settings.WIDTH / 2F, Settings.HEIGHT / 2F));
+        offers.get(i).take(Settings.WIDTH / 2F, Settings.HEIGHT / 2F);
     }
 
     private void initializeCardsToDisplay() {
         cardsToDisplay = new ArrayList<>();
-        for (int i = 0; i < orisons.size() && i < cardsToApplyOrison.size(); i++) {
-            AbstractCard tmpCard = cardsToApplyOrison.get(i).makeStatEquivalentCopy();
-            OrisonGiver.show(tmpCard, orisons.get(i));
-            cardsToDisplay.add(tmpCard);
-        }
+        for (OrisonOffer offer : offers)
+            cardsToDisplay.add(offer.preview());
     }
 
-    /** @return Pair of no-orison card list and with-orison card list */
+    /**
+     * @param adv the pool that replaces the Orisons of the with-orison cards. A card that can get no other Orison
+     *            from it is not in the result
+     * @return Pair of no-orison card list and with-orison card list
+     */
     protected static Pair<List<AbstractCard>, List<AbstractCard>> getCardsWithoutOrisonFirst(
-            List<AbstractCard> cards, int amount, Random random) {
+            List<AbstractCard> cards, int amount, boolean adv, Random random) {
         List<AbstractCard> orisonCards = new ArrayList<>();
         List<AbstractCard> noOrisonCards = new ArrayList<>();
         for (AbstractCard c : cards) {
@@ -99,8 +93,10 @@ public abstract class AbstractOrisonReward extends CustomReward {
         List<AbstractCard> second = new ArrayList<>();
         while (first.size() + second.size() < amount && !orisonCards.isEmpty()) {
             AbstractCard c = orisonCards.get(random.random(orisonCards.size() - 1));
-            second.add(c);
             orisonCards.remove(c);
+            if (!OrisonGiver.hasReplacement(adv, OrisonHelper.getOrisons(c)))
+                continue;
+            second.add(c);
             logger.info("Rolled with-orison card: " + c.cardID);
         }
         return new Pair<>(first, second);

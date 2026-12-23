@@ -36,6 +36,10 @@ public final class Scenario {
         CAMPFIRE("the options of a rest site"),
         /** The option that the player chose at a rest site is done. */
         REST_DONE("the end of the rest site"),
+        /** The player can choose an option of an event. */
+        EVENT("the options of an event"),
+        /** The player can choose a card of a reward. */
+        CARD_REWARD("the cards of a reward"),
         /** The combat rewards show after the player won the combat. The game saves when it shows them. */
         REWARDS("the combat rewards");
 
@@ -158,6 +162,27 @@ public final class Scenario {
         return this;
     }
 
+    /** A step that runs when the combat rewards show. */
+    Scenario atRewards(Consumer<Scenario> step) {
+        steps.add(step);
+        waits.add(Wait.REWARDS);
+        return this;
+    }
+
+    /** A step that runs when the player can choose a card of a reward. */
+    Scenario onCardReward(Consumer<Scenario> step) {
+        steps.add(step);
+        waits.add(Wait.CARD_REWARD);
+        return this;
+    }
+
+    /** A step that runs when the player can choose an option of an event. */
+    Scenario atEvent(Consumer<Scenario> step) {
+        steps.add(step);
+        waits.add(Wait.EVENT);
+        return this;
+    }
+
     /** The actual result, read when the player can act after the last step. */
     Scenario actual(Function<Scenario, String> actual) {
         this.actual = actual;
@@ -168,6 +193,13 @@ public final class Scenario {
     Scenario actualAfterRest(Function<Scenario, String> actual) {
         this.actual = actual;
         this.resultWait = Wait.REST_DONE;
+        return this;
+    }
+
+    /** The actual result, read when the player can choose an option of an event. */
+    Scenario actualAtEvent(Function<Scenario, String> actual) {
+        this.actual = actual;
+        this.resultWait = Wait.EVENT;
         return this;
     }
 

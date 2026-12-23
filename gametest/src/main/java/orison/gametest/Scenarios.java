@@ -16,11 +16,13 @@ import java.util.function.Supplier;
 import java.util.function.ToIntFunction;
 import java.util.stream.Collectors;
 
+import com.badlogic.gdx.graphics.g2d.SpriteBatch;
 import com.megacrit.cardcrawl.actions.common.ApplyPowerAction;
 import com.megacrit.cardcrawl.actions.common.DiscardSpecificCardAction;
 import com.megacrit.cardcrawl.actions.common.InstantKillAction;
 import com.megacrit.cardcrawl.actions.utility.NewQueueCardAction;
 import com.megacrit.cardcrawl.cards.AbstractCard;
+import com.megacrit.cardcrawl.cards.AbstractCard.CardType;
 import com.megacrit.cardcrawl.cards.CardGroup;
 import com.megacrit.cardcrawl.cards.colorless.BandageUp;
 import com.megacrit.cardcrawl.cards.red.Anger;
@@ -33,8 +35,10 @@ import com.megacrit.cardcrawl.cards.status.Wound;
 import com.megacrit.cardcrawl.characters.AbstractPlayer;
 import com.megacrit.cardcrawl.core.AbstractCreature;
 import com.megacrit.cardcrawl.dungeons.AbstractDungeon;
+import com.megacrit.cardcrawl.events.AbstractEvent;
 import com.megacrit.cardcrawl.events.exordium.Mushrooms;
 import com.megacrit.cardcrawl.helpers.CardLibrary;
+import com.megacrit.cardcrawl.helpers.ImageMaster;
 import com.megacrit.cardcrawl.monsters.AbstractMonster;
 import com.megacrit.cardcrawl.neow.NeowRoom;
 import com.megacrit.cardcrawl.powers.AbstractPower;
@@ -57,6 +61,7 @@ import com.megacrit.cardcrawl.rooms.RestRoom;
 import com.megacrit.cardcrawl.rooms.ShopRoom;
 import com.megacrit.cardcrawl.rooms.TreasureRoom;
 import com.megacrit.cardcrawl.saveAndContinue.SaveFile;
+import com.megacrit.cardcrawl.ui.buttons.LargeDialogOptionButton;
 import com.megacrit.cardcrawl.ui.campfire.AbstractCampfireOption;
 import com.megacrit.cardcrawl.ui.campfire.SmithOption;
 import com.megacrit.cardcrawl.ui.panels.EnergyPanel;
@@ -67,13 +72,16 @@ import basemod.helpers.CardModifierManager;
 import orison.core.OrisonMod;
 import orison.core.abstracts.AbstractOrison;
 import orison.core.abstracts.AbstractOrison.UseType;
-import orison.core.abstracts.AbstractOrisonReward;
 import orison.core.configs.JsonConfig;
 import orison.core.configs.JsonConfigData;
 import orison.core.interfaces.OrisonExtension;
 import orison.core.libs.OrisonGiver;
+import orison.core.libs.OrisonLib;
+import orison.core.libs.OrisonOffer;
 import orison.core.rewards.RandomAdvOrisonReward;
 import orison.core.rewards.RandomOrisonReward;
+import orison.extensions.vanilla.events.NourishingMother;
+import orison.utils.OrisonHelper;
 
 /**
  * The scenarios that GameTest plays, in order. The classic suite expects the default values of v3.4.0, which the
@@ -128,11 +136,119 @@ public final class Scenarios {
         all.add(deusExMachinaPreviewOrison());
         all.add(deusExMachinaReplacement());
         all.add(advancedRewardRarity());
+        all.add(rewardWithoutReplacement());
         all.add(rewardsOfRooms());
         all.add(rewardsWithRelics());
         all.add(rewardOfCombat());
         all.add(settingKeepsOldOrison());
+        all.add(nourishingMother(false, 1));
+        all.add(nourishingMother(true, 2));
+        all.add(nourishingMotherWithoutCard());
         return all;
+    }
+
+    /* ========== Events ========== */
+
+    /** The event shows each card that can have an Orison, and attaches Birth to the card that the player clicks. */
+    private static Scenario nourishingMother(boolean adv, int curses) {
+        String option = adv ? "Bottoms Up" : "Take a Sip";
+        String setup = "Deck: Wound, Strike, Bash, Anger with Birth, Cleave. Win the combat. In the event Nourishing"
+                + " Mother, click " + option + ", then the Cleave";
+        String expected = "Options [enabled, enabled, enabled], choices [Anger, Bash, Cleave, Strike], cards with an"
+                + " Orison [Anger (advanced: " + yesNo(adv) + "), Cleave (advanced: " + yesNo(adv) + ")], Curses +"
+                + curses;
+        return new Scenario("event", "Birth", adv, setup, expected)
+                .deck(s -> new ArrayList<>(Arrays.asList(new Wound(), new Strike_Red(), new Bash(),
+                        withOrison(s, new Anger()), new Cleave())))
+                .step(s -> winCombat())
+                .afterCombat(s -> GameTest.enterRoom(new TestEventRoom(NourishingMother::new)))
+                .atEvent(s -> {
+                    s.observe("options", eventOptions());
+                    clickEventOption(adv ? 0 : 1);
+                })
+                .onGrid(s -> {
+                    List<AbstractCard> grid = AbstractDungeon.gridSelectScreen.targetGroup.group;
+                    s.observe("choices", sorted(grid.stream().map(c -> c.originalName).collect(Collectors.toList())));
+                    Mouse.click(choice(grid, "Cleave"));
+                })
+                .actualAtEvent(s -> {
+                    CardGroup deck = player().masterDeck;
+                    return "Options " + s.get("options") + ", choices " + s.get("choices") + ", cards with an Orison "
+                            + sorted(deck.group.stream().filter(Scenarios::hasOrison)
+                                    .map(c -> c.originalName + " (advanced: " + yesNo(orisonOf(c).adv) + ")")
+                                    .collect(Collectors.toList()))
+                            + ", Curses " + signed(count(deck, c -> c.type == CardType.CURSE));
+                });
+    }
+
+    /** With no card that can have an Orison, the options that attach one do nothing, and the player can leave. */
+    private static Scenario nourishingMotherWithoutCard() {
+        String setup = "Deck: 5 Wound. Win the combat. In the event Nourishing Mother, click the first and the second"
+                + " option";
+        return new Scenario("event", "Birth", false, setup,
+                "Options [disabled, disabled, enabled], Curses +0")
+                .deck(s -> {
+                    List<AbstractCard> deck = new ArrayList<>();
+                    for (int i = 0; i < 5; i++)
+                        deck.add(new Wound());
+                    return deck;
+                })
+                .step(s -> winCombat())
+                .afterCombat(s -> GameTest.enterRoom(new TestEventRoom(NourishingMother::new)))
+                .atEvent(s -> {
+                    s.observe("options", eventOptions());
+                    clickEventOption(0);
+                    clickEventOption(1);
+                })
+                .actualAtEvent(s -> "Options " + eventOptions() + ", Curses "
+                        + signed(count(player().masterDeck, c -> c.type == CardType.CURSE)));
+    }
+
+    private static String eventOptions() {
+        return AbstractDungeon.getCurrRoom().event.imageEventText.optionList.stream()
+                .map(o -> o.isDisabled ? "disabled" : "enabled").collect(Collectors.toList()).toString();
+    }
+
+    private static void clickEventOption(int index) {
+        LargeDialogOptionButton option = AbstractDungeon.getCurrRoom().event.imageEventText.optionList.get(index);
+        Mouse.click(option.hb);
+    }
+
+    /**
+     * A room with the event that the scenario gives. It does what EventRoom does. The game replaces an EventRoom that
+     * the player enters with a room that it rolls, so this class does not extend EventRoom.
+     */
+    private static final class TestEventRoom extends AbstractRoom {
+        private final Supplier<AbstractEvent> newEvent;
+
+        TestEventRoom(Supplier<AbstractEvent> newEvent) {
+            this.newEvent = newEvent;
+            phase = RoomPhase.EVENT;
+            mapSymbol = "?";
+            mapImg = ImageMaster.MAP_NODE_EVENT;
+            mapImgOutline = ImageMaster.MAP_NODE_EVENT_OUTLINE;
+        }
+
+        @Override
+        public void onPlayerEntry() {
+            AbstractDungeon.overlayMenu.proceedButton.hide();
+            event = newEvent.get();
+            event.onEnterRoom();
+        }
+
+        @Override
+        public void update() {
+            super.update();
+            if (!AbstractDungeon.isScreenUp)
+                event.update();
+        }
+
+        @Override
+        public void render(SpriteBatch sb) {
+            if (event != null)
+                event.render(sb);
+            super.render(sb);
+        }
     }
 
     /* ========== Settings ========== */
@@ -280,19 +396,15 @@ public final class Scenarios {
                 .step(s -> {
                     RandomOrisonReward reward = new RandomOrisonReward(cards, 0F);
                     reward.claimReward();
-                    List<AbstractOrison> orisons = ReflectionHacks.getPrivate(reward, AbstractOrisonReward.class,
-                            "orisons");
-                    List<AbstractCard> targets = ReflectionHacks.getPrivate(reward, AbstractOrisonReward.class,
-                            "cardsToApplyOrison");
                     int advanced = 0;
                     int sameId = 0;
-                    for (int i = 0; i < orisons.size(); i++) {
-                        if (orisons.get(i).adv)
+                    for (OrisonOffer offer : reward.offers) {
+                        if (offer.orison.adv)
                             advanced++;
-                        if (orisons.get(i).id.equals(orisonOf(targets.get(i)).id))
+                        if (offer.orison.id.equals(orisonOf(offer.card).id))
                             sameId++;
                     }
-                    s.save("result", "New Orisons " + orisons.size() + ", Advanced " + advanced
+                    s.save("result", "New Orisons " + reward.offers.size() + ", Advanced " + advanced
                             + ", with the ID of the old Orison " + sameId);
                 })
                 .actual(s -> s.get("result"));
@@ -316,32 +428,73 @@ public final class Scenarios {
                 })
                 .step(s -> {
                     String bastion = s.newOrison().id;
-                    List<AbstractOrison> commons = new ArrayList<>();
-                    for (OrisonExtension e : OrisonMod.orisonExtensions)
-                        e.addCommonOrisonsToPool(commons, false);
-                    Map<AbstractOrison, Float> rarities = new HashMap<>();
-                    for (AbstractOrison o : commons)
-                        rarities.put(o, o.getRarity());
-                    try {
-                        for (AbstractOrison o : commons)
-                            o.saveRarity(o.id.equals(bastion) ? 1F : 0F);
-                        List<AbstractOrison> orisons = ReflectionHacks.getPrivate(new RandomAdvOrisonReward(cards),
-                                AbstractOrisonReward.class, "orisons");
+                    withOnlyRarity(bastion, () -> {
+                        List<OrisonOffer> offers = new RandomAdvOrisonReward(cards).offers;
                         int bastions = 0;
                         int advanced = 0;
-                        for (AbstractOrison o : orisons) {
-                            if (o.id.equals(bastion))
+                        for (OrisonOffer offer : offers) {
+                            if (offer.orison.id.equals(bastion))
                                 bastions++;
-                            if (o.adv)
+                            if (offer.orison.adv)
                                 advanced++;
                         }
-                        s.save("result", "New Orisons " + orisons.size() + ", Bastion " + bastions + ", Advanced "
+                        s.save("result", "New Orisons " + offers.size() + ", Bastion " + bastions + ", Advanced "
                                 + advanced);
-                    } finally {
-                        rarities.forEach(AbstractOrison::saveRarity);
-                    }
+                    });
                 })
                 .actual(s -> s.get("result"));
+    }
+
+    /**
+     * A card whose Orison no other Orison can replace takes no place in an Orison reward. The other cards of the deck
+     * still make a reward.
+     */
+    private static Scenario rewardWithoutReplacement() {
+        String setup = "Rarity: Bastion 1, each other common Orison 0. Deck: Strike, 8 Defend with Bastion, Cleave with"
+                + " Burst. Roll an Orison reward for 3 cards. Then take the Strike and the Cleave out of the deck and"
+                + " roll a reward again";
+        String expected = "In the rewards: yes, options [Cleave: Bastion, Strike: Bastion]; without the Strike and the"
+                + " Cleave: no";
+        return new Scenario("common", "Bastion", false, setup, expected)
+                .deck(s -> {
+                    List<AbstractCard> deck = new ArrayList<>();
+                    deck.add(new Strike_Red());
+                    for (int i = 0; i < 8; i++)
+                        deck.add(withOrison(s, new Defend_Red()));
+                    AbstractCard cleave = new Cleave();
+                    CardModifierManager.addModifier(cleave, OrisonLib.getOrison(OrisonMod.makeID("Burst"), false));
+                    deck.add(cleave);
+                    return deck;
+                })
+                .step(s -> withOnlyRarity(s.newOrison().id, () -> {
+                    RandomOrisonReward reward = new RandomOrisonReward(3, 0F);
+                    s.observe("in the rewards", yesNo(reward.canAddToRewards()));
+                    List<String> options = new ArrayList<>();
+                    for (OrisonOffer offer : reward.offers)
+                        options.add(offer.card.originalName + ": " + offer.orison.id.replaceFirst("^.*:", ""));
+                    s.save("options", sorted(options));
+                    player().masterDeck.group.removeIf(c -> !c.cardID.equals(Defend_Red.ID));
+                    s.save("again", yesNo(new RandomOrisonReward(3, 0F).canAddToRewards()));
+                }))
+                .actual(s -> "In the rewards: " + s.get("in the rewards") + ", options " + s.get("options")
+                        + "; without the Strike and the Cleave: " + s.get("again"));
+    }
+
+    /** Runs the action with the rarity 1 for one common Orison and 0 for the others. Then it puts the rarities back. */
+    private static void withOnlyRarity(String id, Runnable action) {
+        List<AbstractOrison> commons = new ArrayList<>();
+        for (OrisonExtension e : OrisonMod.orisonExtensions)
+            e.addCommonOrisonsToPool(commons, false);
+        Map<AbstractOrison, Float> rarities = new HashMap<>();
+        for (AbstractOrison o : commons)
+            rarities.put(o, o.getRarity());
+        try {
+            for (AbstractOrison o : commons)
+                o.saveRarity(o.id.equals(id) ? 1F : 0F);
+            action.run();
+        } finally {
+            rarities.forEach(AbstractOrison::saveRarity);
+        }
     }
 
     /**
@@ -400,16 +553,30 @@ public final class Scenarios {
                 .actual(s -> s.get("result"));
     }
 
-    /** Wins a real combat, so the game itself marks the end of the combat and opens the reward screen. */
+    /**
+     * Wins a real combat, so the game itself marks the end of the combat and opens the reward screen. Then the player
+     * clicks a card of the Orison reward.
+     */
     private static Scenario rewardOfCombat() {
-        return new Scenario("common", "Bastion", false, "Get Burial Ground's Sighs. Win the combat",
-                "Orison rewards: 3 (0 Advanced)")
+        return new Scenario("common", "Bastion", false,
+                "Get Burial Ground's Sighs. Win the combat. In the Orison reward, click the second card",
+                "Orison rewards: 3 (0 Advanced), after the click: none, options on their cards: [no, yes, no]")
                 .relics(BURIAL_GROUNDS_SIGHS)
-                .step(s -> {
-                    for (AbstractMonster m : AbstractDungeon.getMonsters().monsters)
-                        AbstractDungeon.actionManager.addToBottom(new InstantKillAction(m));
+                .step(s -> winCombat())
+                .atRewards(s -> {
+                    s.observe("rewards", orisonRewards());
+                    RandomOrisonReward reward = (RandomOrisonReward) AbstractDungeon.combatRewardScreen.rewards.stream()
+                            .filter(r -> r instanceof RandomOrisonReward).findFirst()
+                            .orElseThrow(() -> new IllegalStateException("No Orison reward"));
+                    s.save("offers", reward.offers);
+                    // What the game does when the player clicks the reward.
+                    reward.claimReward();
                 })
-                .actualAtRewards(s -> "Orison rewards: " + orisonRewards());
+                .onCardReward(s -> Mouse.click(AbstractDungeon.cardRewardScreen.rewardGroup.get(1)))
+                .actualAtRewards(s -> "Orison rewards: " + s.get("rewards") + ", after the click: " + orisonRewards()
+                        + ", options on their cards: " + s.<List<OrisonOffer>>get("offers").stream()
+                                .map(offer -> yesNo(OrisonHelper.getOrisons(offer.card).contains(offer.orison)))
+                                .collect(Collectors.toList()));
     }
 
     /** Runs the action with changed drop settings. Then it puts the settings, the room and the reward screen back. */
@@ -474,8 +641,8 @@ public final class Scenarios {
         for (RewardItem reward : AbstractDungeon.combatRewardScreen.rewards) {
             if (!(reward instanceof RandomOrisonReward))
                 continue;
-            List<AbstractOrison> orisons = ReflectionHacks.getPrivate(reward, AbstractOrisonReward.class, "orisons");
-            rewards.add(orisons.size() + " (" + orisons.stream().filter(o -> o.adv).count() + " Advanced)");
+            List<OrisonOffer> offers = ((RandomOrisonReward) reward).offers;
+            rewards.add(offers.size() + " (" + offers.stream().filter(o -> o.orison.adv).count() + " Advanced)");
         }
         return rewards.isEmpty() ? "none" : String.join(", ", rewards);
     }
@@ -1345,6 +1512,12 @@ public final class Scenarios {
             if (m instanceof AbstractOrison)
                 return (AbstractOrison) m;
         throw new IllegalStateException(card.cardID + " has no Orison");
+    }
+
+    /** Kills each enemy. */
+    private static void winCombat() {
+        for (AbstractMonster m : AbstractDungeon.getMonsters().monsters)
+            AbstractDungeon.actionManager.addToBottom(new InstantKillAction(m));
     }
 
     /** Puts the card into the hand and plays it. */
