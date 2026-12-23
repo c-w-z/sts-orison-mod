@@ -155,8 +155,8 @@ public final class Scenarios {
         String setup = "Deck: Wound, Strike, Bash, Anger with Birth, Cleave. Win the combat. In the event Nourishing"
                 + " Mother, click " + option + ", then the Cleave";
         String expected = "Options [enabled, enabled, enabled], choices [Anger, Bash, Cleave, Strike], cards with an"
-                + " Orison [Anger (advanced: " + yesNo(adv) + "), Cleave (advanced: " + yesNo(adv) + ")], Curses +"
-                + curses;
+                + " Orison [Anger: Birth (advanced: " + yesNo(adv) + "), Cleave: Birth (advanced: " + yesNo(adv)
+                + ")], Curses +" + curses;
         return new Scenario("event", "Birth", adv, setup, expected)
                 .deck(s -> new ArrayList<>(Arrays.asList(new Wound(), new Strike_Red(), new Bash(),
                         withOrison(s, new Anger()), new Cleave())))
@@ -175,7 +175,8 @@ public final class Scenarios {
                     CardGroup deck = player().masterDeck;
                     return "Options " + s.get("options") + ", choices " + s.get("choices") + ", cards with an Orison "
                             + sorted(deck.group.stream().filter(Scenarios::hasOrison)
-                                    .map(c -> c.originalName + " (advanced: " + yesNo(orisonOf(c).adv) + ")")
+                                    .map(c -> c.originalName + ": " + orisonOf(c).id.replaceFirst("^.*:", "")
+                                            + " (advanced: " + yesNo(orisonOf(c).adv) + ")")
                                     .collect(Collectors.toList()))
                             + ", Curses " + signed(count(deck, c -> c.type == CardType.CURSE));
                 });
