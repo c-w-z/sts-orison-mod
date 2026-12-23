@@ -4,14 +4,10 @@ import java.util.EnumSet;
 import java.util.Set;
 
 import com.megacrit.cardcrawl.dungeons.AbstractDungeon;
-import com.megacrit.cardcrawl.neow.NeowRoom;
 import com.megacrit.cardcrawl.rooms.AbstractRoom;
 import com.megacrit.cardcrawl.rooms.MonsterRoomBoss;
 import com.megacrit.cardcrawl.rooms.MonsterRoomElite;
-import com.megacrit.cardcrawl.rooms.RestRoom;
-import com.megacrit.cardcrawl.rooms.ShopRoom;
 import com.megacrit.cardcrawl.rooms.TreasureRoom;
-import com.megacrit.cardcrawl.rooms.TreasureRoomBoss;
 
 import orison.core.configs.JsonConfig;
 import orison.core.configs.JsonConfigData;
@@ -28,12 +24,12 @@ import orison.core.relics.TwistedTwinsWhite;
 public final class OrisonDrop {
 
     enum RoomType {
-        /** A normal combat, also in an event. */
+        /** A normal combat, also in an event or in a room of another mod. */
         MONSTER,
         ELITE,
         BOSS,
         TREASURE,
-        /** A room that drops no Orison. */
+        /** A room with no combat, or an event that gives no card rewards. */
         OTHER
     }
 
@@ -80,15 +76,14 @@ public final class OrisonDrop {
     private static RoomType typeOf(AbstractRoom room) {
         if (room instanceof TreasureRoom)
             return RoomType.TREASURE;
+        // Neow, some relics and rooms of other mods open the combat reward screen with no combat.
+        if (room == null || !room.isBattleOver)
+            return RoomType.OTHER;
         if (room instanceof MonsterRoomBoss)
             return RoomType.BOSS;
         if (room instanceof MonsterRoomElite)
             return RoomType.ELITE;
-        // The potion reward of Neow opens the combat reward screen, but there was no combat.
-        if (room == null || room instanceof NeowRoom || room instanceof TreasureRoomBoss || room instanceof RestRoom
-                || room instanceof ShopRoom)
-            return RoomType.OTHER;
-        // The room of a combat in an event is not a MonsterRoom.
+        // The room of a combat in an event or in another mod can be of any class.
         return room.event == null || !room.event.noCardsInRewards ? RoomType.MONSTER : RoomType.OTHER;
     }
 

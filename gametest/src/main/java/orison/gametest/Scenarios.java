@@ -127,6 +127,7 @@ public final class Scenarios {
         all.add(advancedRewardRarity());
         all.add(rewardsOfRooms());
         all.add(rewardsWithRelics());
+        all.add(rewardOfCombat());
         return all;
     }
 
@@ -317,17 +318,20 @@ public final class Scenarios {
         String setup = "Get ReEvolution. Drop chance 1. Advanced chance: monster 1, elite 0, boss 1, treasure 0. Make"
                 + " the combat rewards in each type of room";
         String expected = "Monster: 3 (3 Advanced); elite: 3 (0 Advanced), 3 (3 Advanced); boss: 3 (3 Advanced);"
-                + " treasure: 3 (0 Advanced); combat in an event: 3 (3 Advanced); event without card rewards: none;"
+                + " treasure: 3 (0 Advanced); combat in an event: 3 (3 Advanced); combat in an event without card"
+                + " rewards: none; combat in a room of another mod: 3 (3 Advanced); room of another mod: none;"
                 + " Neow: none; rest site: none; shop: none";
         return new Scenario("common", "Bastion", false, setup, expected)
                 .relics(RE_EVOLUTION)
                 .step(s -> withDrops(c -> setDrops(c, 1F, 1F, 1F, 0F, 1F, 1F, 1F, 0F),
-                        () -> s.save("result", "Monster: " + rewardsIn(new MonsterRoom())
-                                + "; elite: " + rewardsIn(new MonsterRoomElite())
-                                + "; boss: " + rewardsIn(new MonsterRoomBoss())
+                        () -> s.save("result", "Monster: " + rewardsAfterCombatIn(new MonsterRoom())
+                                + "; elite: " + rewardsAfterCombatIn(new MonsterRoomElite())
+                                + "; boss: " + rewardsAfterCombatIn(new MonsterRoomBoss())
                                 + "; treasure: " + rewardsIn(new TreasureRoom())
-                                + "; combat in an event: " + rewardsIn(eventRoom(false))
-                                + "; event without card rewards: " + rewardsIn(eventRoom(true))
+                                + "; combat in an event: " + rewardsAfterCombatIn(eventRoom(false))
+                                + "; combat in an event without card rewards: " + rewardsAfterCombatIn(eventRoom(true))
+                                + "; combat in a room of another mod: " + rewardsAfterCombatIn(new OtherModRoom())
+                                + "; room of another mod: " + rewardsIn(new OtherModRoom())
                                 + "; Neow: " + rewardsIn(new NeowRoom(true))
                                 + "; rest site: " + rewardsIn(new RestRoom())
                                 + "; shop: " + rewardsIn(new ShopRoom()))))
@@ -342,16 +346,29 @@ public final class Scenarios {
                 + " Black: 2 (0 Advanced)";
         return new Scenario("common", "Bastion", false, setup, expected)
                 .step(s -> withDrops(c -> setDrops(c, 0F, 0F, 0F, 0F, 0F, 0F, 0F, 0F), () -> {
-                    String result = "No relic: " + rewardsIn(new MonsterRoom());
+                    String result = "No relic: " + rewardsAfterCombatIn(new MonsterRoom());
                     GameTest.obtainRelic(BURIAL_GROUNDS_SIGHS);
-                    result += "; Sighs: " + rewardsIn(new MonsterRoom()) + ", treasure: " + rewardsIn(new TreasureRoom());
+                    result += "; Sighs: " + rewardsAfterCombatIn(new MonsterRoom()) + ", treasure: "
+                            + rewardsIn(new TreasureRoom());
                     GameTest.obtainRelic(TWISTED_TWINS_WHITE);
-                    result += "; White: " + rewardsIn(new MonsterRoom());
+                    result += "; White: " + rewardsAfterCombatIn(new MonsterRoom());
                     GameTest.obtainRelic(TWISTED_TWINS_BLACK);
-                    result += "; Black: " + rewardsIn(new MonsterRoom());
+                    result += "; Black: " + rewardsAfterCombatIn(new MonsterRoom());
                     s.save("result", result);
                 }))
                 .actual(s -> s.get("result"));
+    }
+
+    /** Wins a real combat, so the game itself marks the end of the combat and opens the reward screen. */
+    private static Scenario rewardOfCombat() {
+        return new Scenario("common", "Bastion", false, "Get Burial Ground's Sighs. Win the combat",
+                "Orison rewards: 3 (0 Advanced)")
+                .relics(BURIAL_GROUNDS_SIGHS)
+                .step(s -> {
+                    for (AbstractMonster m : AbstractDungeon.getMonsters().monsters)
+                        AbstractDungeon.actionManager.addToBottom(new InstantKillAction(m));
+                })
+                .actualAtRewards(s -> "Orison rewards: " + orisonRewards());
     }
 
     /** Runs the action with changed drop settings. Then it puts the settings, the room and the reward screen back. */
@@ -393,10 +410,25 @@ public final class Scenarios {
         return room;
     }
 
-    /** The number of Orisons in each Orison reward that the combat reward screen makes in the room. */
+    /** A room class that Orison does not know. */
+    private static final class OtherModRoom extends AbstractRoom {
+        @Override
+        public void onPlayerEntry() {}
+    }
+
+    private static String rewardsAfterCombatIn(AbstractRoom room) {
+        room.isBattleOver = true;
+        return rewardsIn(room);
+    }
+
     private static String rewardsIn(AbstractRoom room) {
         AbstractDungeon.currMapNode.room = room;
         AbstractDungeon.combatRewardScreen.setupItemReward();
+        return orisonRewards();
+    }
+
+    /** The number of Orisons in each Orison reward of the combat reward screen. */
+    private static String orisonRewards() {
         List<String> rewards = new ArrayList<>();
         for (RewardItem reward : AbstractDungeon.combatRewardScreen.rewards) {
             if (!(reward instanceof RandomOrisonReward))
