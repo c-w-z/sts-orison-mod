@@ -21,7 +21,8 @@ import orison.core.configs.OrisonSettings.Value;
 public class Healing extends AbstractOrison {
 
     public static final class Config {
-        public static final OrisonSettings SETTINGS = OrisonSettings.common(0.5F, Uses.EDITABLE,
+        public static final OrisonSettings SETTINGS = OrisonSettings.common(0.5F,
+                Uses.EDITABLE.balanced(UseType.FINITE_BATTLE, 3),
                 new Value(1, 2, 0, 20));
     }
 

@@ -22,7 +22,8 @@ import orison.core.configs.OrisonSettings.Value;
 public class Resistance extends AbstractOrison {
 
     public static final class Config {
-        public static final OrisonSettings SETTINGS = OrisonSettings.common(0.5F, Uses.EDITABLE,
+        public static final OrisonSettings SETTINGS = OrisonSettings.common(0.5F,
+                Uses.EDITABLE.balanced(UseType.FINITE_BATTLE, 1),
                 new Value(1, 2));
     }
 

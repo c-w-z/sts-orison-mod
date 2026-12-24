@@ -20,7 +20,7 @@
       "CLASSIC": "Classic",
       "CLASSIC_DETAIL": "Original reward rates and Orison values.",
       "BALANCED": "Balanced",
-      "BALANCED_DETAIL": "Lower drop rates for Orisons and Adv. Orisons.",
+      "BALANCED_DETAIL": "Lower drop rates. Some Orisons are weaker or have limited uses.",
       "CUSTOM_1": "Custom 1",
       "CUSTOM_2": "Custom 2",
       "OCCUPIED": "Saved settings",
@@ -224,6 +224,7 @@
     "TEXT": [
       "Spike [${ModID}:SpikeIcon]",
       "Adv. Spike [${ModID}:AdvSpikeIcon]",
+      "After playing this card, gain #b%d stack(s) of #yThorns.",
       "After playing this card, gain #b%d stack(s) of #yThorns and deal #b%d%% damage of your #yThorns to all enemies."
     ]
   },
@@ -231,6 +232,7 @@
     "TEXT": [
       "Toxin [${ModID}:ToxinIcon]",
       "Adv. Toxin [${ModID}:AdvToxinIcon]",
+      "After playing this card, inflict #b%d stack(s) of #yPoison to all enemies.",
       "After playing this card, inflict #b%d stack(s) of #yPoison to all enemies and trigger #b%d%% of their #yPoison."
     ]
   },

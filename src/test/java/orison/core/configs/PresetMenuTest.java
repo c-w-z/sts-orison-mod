@@ -36,7 +36,7 @@ public class PresetMenuTest {
         file = folder.getRoot().toPath().resolve("settings.json");
         classic = new JsonConfigData();
         classic.orisonDataMap.put(ID, new OrisonData(new ArrayList<>(Arrays.asList(5)), UseType.INFINITE, 1, 1F));
-        store = new SettingsStore(file, classic);
+        store = new SettingsStore(file, classic, classic);
         menu = new PresetMenu(store);
     }
 
@@ -136,7 +136,7 @@ public class PresetMenuTest {
     /** Reads the value in CUSTOM_1 from a copy of the settings file, so the store under test does not change. */
     private Integer savedValue() throws IOException {
         Path copy = Files.copy(file, file.resolveSibling("copy.json"), StandardCopyOption.REPLACE_EXISTING);
-        SettingsStore reader = new SettingsStore(copy, classic);
+        SettingsStore reader = new SettingsStore(copy, classic, classic);
         assertTrue(reader.apply(Preset.CUSTOM_1));
         return reader.active().getOrisonData(ID, false).values.get(0);
     }

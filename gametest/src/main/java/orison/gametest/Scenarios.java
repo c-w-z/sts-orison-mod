@@ -11,6 +11,7 @@ import java.util.Set;
 import java.util.TreeSet;
 import java.util.UUID;
 import java.util.function.Consumer;
+import java.util.function.IntSupplier;
 import java.util.function.Predicate;
 import java.util.function.Supplier;
 import java.util.function.ToIntFunction;
@@ -73,7 +74,10 @@ import orison.core.OrisonMod;
 import orison.core.abstracts.AbstractOrison;
 import orison.core.abstracts.AbstractOrison.UseType;
 import orison.core.configs.JsonConfig;
+import orison.core.configs.JsonConfig.Preset;
 import orison.core.configs.JsonConfigData;
+import orison.core.configs.PresetMenu;
+import orison.core.configs.PresetMenu.Column;
 import orison.core.interfaces.OrisonExtension;
 import orison.core.libs.OrisonGiver;
 import orison.core.libs.OrisonLib;
@@ -86,8 +90,8 @@ import orison.utils.OrisonHelper;
 
 /**
  * The scenarios that GameTest plays, in order. The classic suite expects the default values of v3.4.0, which the
- * Classic preset keeps. The custom suite expects the values that its scenarios save. Each scenario checks each effect
- * in the English description of its Orison.
+ * Classic preset keeps. The custom suite expects the values that its scenarios save, or the values of the Balanced
+ * preset. Each scenario checks each effect in the English description of its Orison.
  */
 public final class Scenarios {
 
@@ -791,7 +795,72 @@ public final class Scenarios {
         all.add(useLimitPerCombatAprilTribute());
         all.add(forgingZero(false));
         all.add(forgingZero(true));
+        // These scenarios change the settings of all Orisons, so they come last.
+        all.add(balancedSpike(false, 3));
+        all.add(balancedSpike(true, 6));
+        all.add(balancedToxin(false, 3));
+        all.add(balancedToxin(true, 6));
         return all;
+    }
+
+    /** In the Balanced preset, Spike deals no damage and triggers 2 times per combat. */
+    private static Scenario balancedSpike(boolean adv, int thorns) {
+        return balanced("Spike", adv, "Thorns " + signed(thorns) + ", " + signed(thorns) + ", +0",
+                () -> amount(player(), ThornsPower.POWER_ID), () -> useText("FINITE_BATTLE", 2, 0));
+    }
+
+    /** In the Balanced preset, Toxin does not trigger the Poison and has no use limit. */
+    private static Scenario balancedToxin(boolean adv, int poison) {
+        return balanced("Toxin", adv, "Poison " + signed(poison) + ", " + signed(poison) + ", " + signed(poison),
+                () -> amount(enemy(), PoisonPower.POWER_ID), () -> useText("INFINITE"));
+    }
+
+    /**
+     * Applies the Balanced preset with the buttons of the settings screen, then plays the same Defend 3 times. The
+     * expected text starts with the name of the power that the amount belongs to.
+     */
+    private static Scenario balanced(String orison, boolean adv, String expected, IntSupplier amount,
+            Supplier<String> usesText) {
+        Scenario scenario = new Scenario("common", orison, adv,
+                "Apply the Balanced preset. Play Defend with the Orison 3 times, return it to the hand after each play"
+                        + " and check that the tooltip gives no percent",
+                expected + ", enemy HP +0")
+                .deck(s -> {
+                    applyBalanced();
+                    return defaultDeck();
+                })
+                .step(s -> {
+                    s.save("amounts", new ArrayList<Integer>(Arrays.asList(amount.getAsInt())));
+                    s.save("hp", enemy().currentHealth);
+                    play(withOrison(s, new Defend_Red()));
+                });
+        for (int i = 1; i < 3; i++)
+            scenario.step(s -> {
+                s.<List<Integer>>get("amounts").add(amount.getAsInt());
+                play(takeOriginalFromDiscardPile());
+            });
+        return scenario.actual(s -> {
+            List<Integer> amounts = s.get("amounts");
+            amounts.add(amount.getAsInt());
+            List<String> changes = new ArrayList<>();
+            for (int i = 1; i < amounts.size(); i++)
+                changes.add(signed(amounts.get(i) - amounts.get(i - 1)));
+            AbstractCard card = takeOriginalFromDiscardPile();
+            player().discardPile.addToTop(card);
+            String tooltip = orisonOf(card).additionalTooltips(card).get(0).description;
+            return expected.substring(0, expected.indexOf(' ') + 1) + String.join(", ", changes) + ", enemy HP "
+                    + signed(enemy().currentHealth - s.getInt("hp")) + tooltipError(card, usesText.get())
+                    + (tooltip.contains("%") ? "; the tooltip gives a percent: " + tooltip : "");
+        });
+    }
+
+    private static void applyBalanced() {
+        if (JsonConfig.activePreset() == Preset.BALANCED)
+            return;
+        PresetMenu menu = JsonConfig.presetMenu();
+        // The scenarios before leave settings that no preset holds, so the first click asks for confirmation.
+        if (!menu.click(Preset.BALANCED, Column.MAIN) && !menu.click(Preset.BALANCED, Column.MAIN))
+            throw new IllegalStateException("Cannot apply the Balanced preset");
     }
 
     /**

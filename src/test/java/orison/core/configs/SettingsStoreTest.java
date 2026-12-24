@@ -20,6 +20,8 @@ import com.google.gson.JsonObject;
 import orison.core.abstracts.AbstractOrison.UseType;
 import orison.core.configs.JsonConfig.Preset;
 import orison.core.configs.JsonConfigData.OrisonData;
+import orison.core.configs.OrisonSettings.Uses;
+import orison.core.configs.OrisonSettings.Value;
 
 public class SettingsStoreTest {
     private static final String ID = "orison:Test";
@@ -37,7 +39,7 @@ public class SettingsStoreTest {
             if (entry.getValue().isJsonPrimitive())
                 keys.add(entry.getKey());
         });
-        SettingsStore store = new SettingsStore(file, classic);
+        SettingsStore store = new SettingsStore(file, classic, classic);
         store.edit(data -> {
             for (GlobalSetting setting : GlobalSetting.all()) {
                 String key = setting.key();
@@ -56,7 +58,7 @@ public class SettingsStoreTest {
         assertTrue("Missing settings: " + keys, keys.isEmpty());
         assertEquals(expected, SettingsStore.GSON.toJsonTree(store.active().copy()));
         assertTrue(store.savePreset(Preset.CUSTOM_1));
-        SettingsStore loaded = new SettingsStore(file, classic);
+        SettingsStore loaded = new SettingsStore(file, classic, classic);
         assertEquals(expected, SettingsStore.GSON.toJsonTree(loaded.active()));
         assertTrue(loaded.apply(Preset.CLASSIC));
         assertTrue(loaded.apply(Preset.CUSTOM_1));
@@ -67,11 +69,11 @@ public class SettingsStoreTest {
     public void loadingClampsEveryChanceInActiveAndSavedSettings() {
         Path file = path("settings.json");
         JsonConfigData classic = defaults();
-        SettingsStore store = new SettingsStore(file, classic);
+        SettingsStore store = new SettingsStore(file, classic, classic);
         store.edit(data -> setChances(data, -0.25F));
         assertTrue(store.savePreset(Preset.CUSTOM_1));
         store.edit(data -> setChances(data, 1.25F));
-        SettingsStore loaded = new SettingsStore(file, classic);
+        SettingsStore loaded = new SettingsStore(file, classic, classic);
         assertChances(loaded.active(), 1F);
         assertTrue(loaded.apply(Preset.CUSTOM_1));
         assertChances(loaded.active(), 0F);
@@ -97,7 +99,7 @@ public class SettingsStoreTest {
     @Test
     public void appliesCopiesAndKeepsPreferencesSeparateAcrossRestarts() throws IOException {
         Path file = path("settings.json");
-        SettingsStore store = new SettingsStore(file, defaults());
+        SettingsStore store = new SettingsStore(file, defaults(), defaults());
         assertFalse(store.hasError());
         assertEquals(Preset.CLASSIC, store.activePreset());
         assertEquals(1F, store.active().ELITE_DROP_ORISON_CHANCE, 0F);
@@ -123,7 +125,7 @@ public class SettingsStoreTest {
         assertEquals(Boolean.FALSE, store.active().eventEnabledMap.get(EVENT));
         assertEquals(3, store.background());
 
-        SettingsStore reopened = new SettingsStore(file, defaults());
+        SettingsStore reopened = new SettingsStore(file, defaults(), defaults());
         assertEquals(Preset.CUSTOM_1, reopened.activePreset());
         assertEquals(3, reopened.background());
         assertEquals(Integer.valueOf(42), reopened.active().getOrisonData(ID, true).values.get(0));
@@ -136,7 +138,7 @@ public class SettingsStoreTest {
         assertTrue(reopened.apply(Preset.BALANCED));
         assertTrue(reopened.savePreset(Preset.CUSTOM_1));
         assertEquals(Preset.CUSTOM_1, reopened.activePreset());
-        SettingsStore afterOverwrite = new SettingsStore(file, defaults());
+        SettingsStore afterOverwrite = new SettingsStore(file, defaults(), defaults());
         assertEquals(Preset.CUSTOM_1, afterOverwrite.activePreset());
         assertEquals(Integer.valueOf(10), afterOverwrite.active().getOrisonData(ID, true).values.get(0));
         assertTrue(afterOverwrite.apply(Preset.CUSTOM_1));
@@ -144,10 +146,49 @@ public class SettingsStoreTest {
     }
 
     @Test
+    public void balancedOrisonValuesSurviveRestartAndANewOrisonGetsThem() {
+        Path file = path("settings.json");
+        OrisonSettings settings = OrisonSettings.common(1F, Uses.EDITABLE.balanced(UseType.FINITE_BATTLE, 2),
+                new Value(5, 10).balanced(0, 3));
+        JsonConfigData classic = defaults();
+        JsonConfigData balanced = defaults();
+        putNew(classic, balanced, "orison:First", settings);
+        SettingsStore store = new SettingsStore(file, classic, balanced);
+        assertOrison(store.active(), "orison:First", UseType.INFINITE, 5, 10);
+        assertTrue(store.apply(Preset.BALANCED));
+        assertOrison(store.active(), "orison:First", UseType.FINITE_BATTLE, 0, 3);
+
+        // The player installs a mod that adds an Orison.
+        putNew(classic, balanced, "orison:Second", settings);
+        SettingsStore reopened = new SettingsStore(file, classic, balanced);
+        assertEquals(Preset.BALANCED, reopened.activePreset());
+        for (String id : Arrays.asList("orison:First", "orison:Second"))
+            assertOrison(reopened.active(), id, UseType.FINITE_BATTLE, 0, 3);
+        assertTrue(reopened.apply(Preset.CLASSIC));
+        for (String id : Arrays.asList("orison:First", "orison:Second"))
+            assertOrison(reopened.active(), id, UseType.INFINITE, 5, 10);
+    }
+
+    private static void putNew(JsonConfigData classic, JsonConfigData balanced, String id, OrisonSettings settings) {
+        classic.orisonDataMap.put(id, settings.defaults(false));
+        classic.advOrisonDataMap.put(id, settings.defaults(true));
+        balanced.orisonDataMap.put(id, settings.balancedDefaults(false));
+        balanced.advOrisonDataMap.put(id, settings.balancedDefaults(true));
+    }
+
+    private static void assertOrison(JsonConfigData config, String id, UseType type, int normal, int advanced) {
+        for (boolean adv : new boolean[] { false, true }) {
+            assertEquals(type, config.getOrisonData(id, adv).useType);
+            assertEquals(type == UseType.INFINITE ? 1 : 2, (int) config.getOrisonData(id, adv).useLimit);
+            assertEquals(Arrays.asList(adv ? advanced : normal), config.getOrisonData(id, adv).values);
+        }
+    }
+
+    @Test
     public void restoringAnEventToItsDefaultDoesNotRequireConfirmation() throws IOException {
         Path file = path("settings.json");
         write("config.json", "{\"eventEnabledMap\":{\"orison:Event\":true}}");
-        SettingsStore store = new SettingsStore(file, defaults());
+        SettingsStore store = new SettingsStore(file, defaults(), defaults());
         assertFalse(store.hasError());
         assertFalse(store.hasUnsavedPresetChanges());
         for (Preset preset : Arrays.asList(Preset.CLASSIC, Preset.BALANCED)) {
@@ -157,7 +198,7 @@ public class SettingsStoreTest {
             store.edit(s -> s.eventEnabledMap.put(EVENT, true));
             assertTrue(store.active().eventEnabledMap.getOrDefault(EVENT, true));
             assertFalse(store.hasUnsavedPresetChanges());
-            assertFalse(new SettingsStore(file, defaults()).hasUnsavedPresetChanges());
+            assertFalse(new SettingsStore(file, defaults(), defaults()).hasUnsavedPresetChanges());
         }
     }
 
@@ -165,13 +206,13 @@ public class SettingsStoreTest {
     public void changedBuiltInPresetsKeepTheOldValuesAsCustomSettings() throws IOException {
         Path file = path("settings.json");
         for (Preset preset : Arrays.asList(Preset.CLASSIC, Preset.BALANCED)) {
-            SettingsStore original = new SettingsStore(file, defaults());
+            SettingsStore original = new SettingsStore(file, defaults(), defaults());
             assertTrue(original.apply(preset));
-            assertEquals(preset, new SettingsStore(file, defaults()).activePreset());
+            assertEquals(preset, new SettingsStore(file, defaults(), defaults()).activePreset());
 
             JsonConfigData updated = defaults();
             updated.getOrisonData(ID, false).values.set(0, 8);
-            SettingsStore reopened = new SettingsStore(file, updated);
+            SettingsStore reopened = new SettingsStore(file, updated, updated);
             assertNull(reopened.activePreset());
             assertTrue(reopened.hasUnsavedPresetChanges());
             assertEquals(Integer.valueOf(5), reopened.active().getOrisonData(ID, false).values.get(0));
@@ -197,13 +238,13 @@ public class SettingsStoreTest {
                 expected.addProperty(entry.getKey(), 0.37F);
         });
         write("config.json", expected.toString());
-        SettingsStore store = new SettingsStore(file, defaults());
+        SettingsStore store = new SettingsStore(file, defaults(), defaults());
         expected.getAsJsonObject("advOrisonDataMap").getAsJsonObject(ID).addProperty("useLimit", 3);
         store.edit(s -> s.getOrisonData(ID, true).useLimit = 3);
         assertTrue(store.savePreset(Preset.CUSTOM_2));
         assertTrue(store.apply(Preset.CLASSIC));
 
-        SettingsStore reopened = new SettingsStore(file, defaults());
+        SettingsStore reopened = new SettingsStore(file, defaults(), defaults());
         assertTrue(reopened.apply(Preset.CUSTOM_2));
         assertEquals(expected, SettingsStore.GSON.toJsonTree(reopened.active()));
     }
@@ -221,7 +262,7 @@ public class SettingsStoreTest {
         write("config.json", oldJson);
         write("customConfig1.json", "{\"BOSS_DROP_ORISON_ADV_CHANCE\":0.1}");
 
-        SettingsStore store = new SettingsStore(path("settings.json"), defaults());
+        SettingsStore store = new SettingsStore(path("settings.json"), defaults(), defaults());
         assertFalse(store.hasError());
         assertEquals(0.4F, store.active().ELITE_DROP_ORISON_CHANCE, 0F);
         assertEquals(Integer.valueOf(12), store.active().getOrisonData(ID, true).values.get(0));
@@ -233,7 +274,7 @@ public class SettingsStoreTest {
         assertArrayEquals(values.getBytes(StandardCharsets.UTF_8), Files.readAllBytes(path("OrisonValues.properties")));
         assertArrayEquals(oldJson.getBytes(StandardCharsets.UTF_8), Files.readAllBytes(path("config.json")));
 
-        SettingsStore reopened = new SettingsStore(path("settings.json"), defaults());
+        SettingsStore reopened = new SettingsStore(path("settings.json"), defaults(), defaults());
         assertEquals(0.4F, reopened.active().ELITE_DROP_ORISON_CHANCE, 0F);
         assertTrue(reopened.apply(Preset.CUSTOM_2));
         assertEquals(0.1F, reopened.active().BOSS_DROP_ORISON_ADV_CHANCE, 0F);
@@ -247,7 +288,7 @@ public class SettingsStoreTest {
         write("Preference.properties", "CONFIG_SCREEN_BG=4\n");
 
         Path file = path("settings.json");
-        SettingsStore store = new SettingsStore(file, defaults());
+        SettingsStore store = new SettingsStore(file, defaults(), defaults());
         assertFalse(store.hasError());
         assertTrue(store.active().CAN_ATTACH_ON_STATUS);
         assertEquals(UseType.FINITE_TURN, store.active().getOrisonData(ID, false).useType);
@@ -257,7 +298,7 @@ public class SettingsStoreTest {
 
         JsonConfigData expanded = defaults();
         expanded.orisonDataMap.put("orison:New", new OrisonData(Arrays.asList(7), UseType.INFINITE, 1, 1F));
-        SettingsStore reopened = new SettingsStore(file, expanded);
+        SettingsStore reopened = new SettingsStore(file, expanded, expanded);
         assertTrue(reopened.apply(Preset.CUSTOM_1));
         assertEquals(Integer.valueOf(7), reopened.active().getOrisonData("orison:New", false).values.get(0));
         assertEquals(UseType.FINITE_TURN, reopened.active().getOrisonData(ID, false).useType);
@@ -267,7 +308,7 @@ public class SettingsStoreTest {
     public void doesNotOverwriteMalformedOrNewerSettings() throws IOException {
         for (String text : Arrays.asList("{", "{\"schemaVersion\":99,\"active\":{}}")) {
             write("settings.json", text);
-            SettingsStore store = new SettingsStore(path("settings.json"), defaults());
+            SettingsStore store = new SettingsStore(path("settings.json"), defaults(), defaults());
             assertTrue(store.hasError());
             assertEquals("settings.json", store.unreadableFile());
             assertFalse(store.apply(Preset.BALANCED));
@@ -282,7 +323,7 @@ public class SettingsStoreTest {
             String bad = name.endsWith(".json") ? "{" : name.equals("Reward.properties")
                     ? "ELITE_DROP_ORISON_CHANCE=bad" : "orison\\:Test=bad";
             write(name, bad);
-            SettingsStore store = new SettingsStore(path("settings.json"), defaults());
+            SettingsStore store = new SettingsStore(path("settings.json"), defaults(), defaults());
             assertEquals(name, store.unreadableFile());
             assertFalse(store.savePreset(Preset.CUSTOM_1));
             assertFalse(Files.exists(path("settings.json")));
@@ -294,7 +335,7 @@ public class SettingsStoreTest {
     @Test
     public void failedSaveLeavesBothActiveAndPersistedSettingsUnchanged() throws IOException {
         Path file = path("settings.json");
-        SettingsStore store = new SettingsStore(file, defaults());
+        SettingsStore store = new SettingsStore(file, defaults(), defaults());
         assertTrue(store.apply(Preset.BALANCED));
         byte[] previous = Files.readAllBytes(file);
         Files.createDirectory(path("settings.json.tmp"));

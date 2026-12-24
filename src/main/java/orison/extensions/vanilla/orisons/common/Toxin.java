@@ -24,7 +24,7 @@ public class Toxin extends AbstractOrison {
 
     public static final class Config {
         public static final OrisonSettings SETTINGS = OrisonSettings.common(1F, Uses.EDITABLE,
-                new Value(3, 6, 0, 20), new Value(15, 30, 0, 100));
+                new Value(3, 6, 0, 20), new Value(15, 30, 0, 100).balanced(0, 0));
     }
 
     public static final String ID = makeID(Toxin.class.getSimpleName());
@@ -43,7 +43,9 @@ public class Toxin extends AbstractOrison {
         int val = getModifiedValue(0);
         addToBot(new AllEnemyApplyPowerAction(AbstractDungeon.player, val,
                 m -> new PoisonPower(m, AbstractDungeon.player, val)));
-        addToBot(new TriggerAllEnemiesPoisonAction(AbstractDungeon.player, getModifiedValue(1)));
+        int percent = getModifiedValue(1);
+        if (percent > 0)
+            addToBot(new TriggerAllEnemiesPoisonAction(AbstractDungeon.player, percent));
     }
 
     @Override
@@ -58,6 +60,9 @@ public class Toxin extends AbstractOrison {
 
     @Override
     public String getDescription() {
-        return String.format(uiStrings.TEXT[2], getModifiedValue(0), getModifiedValue(1));
+        int percent = getModifiedValue(1);
+        if (percent <= 0)
+            return String.format(uiStrings.TEXT[2], getModifiedValue(0));
+        return String.format(uiStrings.TEXT[3], getModifiedValue(0), percent);
     }
 }

@@ -22,7 +22,7 @@ public class Bastion extends AbstractOrison {
 
     public static final class Config {
         public static final OrisonSettings SETTINGS = OrisonSettings.common(1F, Uses.EDITABLE,
-                new Value(5, 10, 0, 100));
+                new Value(5, 10, 0, 100).balanced(3, 6));
     }
 
     public static final String ID = makeID(Bastion.class.getSimpleName());

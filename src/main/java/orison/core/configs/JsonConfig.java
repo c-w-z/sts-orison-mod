@@ -28,12 +28,16 @@ public final class JsonConfig {
 
     public static void initialize() {
         JsonConfigData classic = new JsonConfigData();
+        JsonConfigData balanced = new JsonConfigData();
         for (AbstractOrison orison : OrisonLib.allOrisons) {
             classic.orisonDataMap.put(orison.id, orison.settings.defaults(false));
-            if (orison.hasAdv)
+            balanced.orisonDataMap.put(orison.id, orison.settings.balancedDefaults(false));
+            if (orison.hasAdv) {
                 classic.advOrisonDataMap.put(orison.id, orison.settings.defaults(true));
+                balanced.advOrisonDataMap.put(orison.id, orison.settings.balancedDefaults(true));
+            }
         }
-        store = new SettingsStore(Paths.get(SpireConfig.makeFilePath(modID, "settings", "json")), classic);
+        store = new SettingsStore(Paths.get(SpireConfig.makeFilePath(modID, "settings", "json")), classic, balanced);
     }
 
     // Gameplay reads this snapshot; mutations must go through edit().

@@ -19,41 +19,75 @@ public final class OrisonSettings {
         public static final Uses PER_BATTLE = new Uses(UseType.FINITE_BATTLE, 1);
         public static final Uses FIXED_INFINITE = new Uses(UseType.INFINITE, 1, true);
 
-        private final UseType initial;
-        private final int limit;
+        private final UseType initial, balancedInitial;
+        private final int limit, balancedLimit;
         private final boolean fixed;
 
         public Uses(UseType initial, int limit) {
-            this(initial, limit, false);
-            if (limit < MIN_LIMIT || limit > MAX_LIMIT)
-                throw new IllegalArgumentException("Orison use limit outside the slider range");
+            this(initial, checked(limit), false);
         }
 
         private Uses(UseType initial, int limit, boolean fixed) {
+            this(initial, limit, initial, limit, fixed);
+        }
+
+        private Uses(UseType initial, int limit, UseType balancedInitial, int balancedLimit, boolean fixed) {
             this.initial = initial;
             this.limit = limit;
+            this.balancedInitial = balancedInitial;
+            this.balancedLimit = balancedLimit;
             this.fixed = fixed;
+        }
+
+        /** Returns the same uses with a different use type and use limit in the Balanced preset. */
+        public Uses balanced(UseType type, int limit) {
+            if (fixed)
+                throw new IllegalStateException("The use type of the Orison is fixed");
+            return new Uses(initial, this.limit, type, checked(limit), false);
+        }
+
+        private static int checked(int limit) {
+            if (limit < MIN_LIMIT || limit > MAX_LIMIT)
+                throw new IllegalArgumentException("Orison use limit outside the slider range");
+            return limit;
         }
     }
 
     public static final class Value {
         public final int normal, advanced, min, max;
+        private final int balancedNormal, balancedAdvanced;
 
         public Value(int normal, int advanced) {
             this(normal, advanced, 0, 10);
         }
 
         public Value(int normal, int advanced, int min, int max) {
-            if (normal < min || normal > max || advanced < min || advanced > max)
-                throw new IllegalArgumentException("Orison default outside the slider range");
+            this(normal, advanced, min, max, normal, advanced);
+        }
+
+        private Value(int normal, int advanced, int min, int max, int balancedNormal, int balancedAdvanced) {
+            for (int value : new int[] { normal, advanced, balancedNormal, balancedAdvanced })
+                if (value < min || value > max)
+                    throw new IllegalArgumentException("Orison default outside the slider range");
             this.normal = normal;
             this.advanced = advanced;
             this.min = min;
             this.max = max;
+            this.balancedNormal = balancedNormal;
+            this.balancedAdvanced = balancedAdvanced;
+        }
+
+        /** Returns the same value with different defaults in the Balanced preset. */
+        public Value balanced(int normal, int advanced) {
+            return new Value(this.normal, this.advanced, min, max, normal, advanced);
         }
 
         private int initial(boolean adv) {
             return adv ? advanced : normal;
+        }
+
+        private int balancedInitial(boolean adv) {
+            return adv ? balancedAdvanced : balancedNormal;
         }
     }
 
@@ -116,6 +150,14 @@ public final class OrisonSettings {
         for (Value value : values)
             initial.add(value.initial(adv));
         return new OrisonData(initial, uses.initial, uses.limit, rarity);
+    }
+
+    /** The defaults of the Balanced preset. */
+    public OrisonData balancedDefaults(boolean adv) {
+        List<Integer> initial = new ArrayList<>(values.size());
+        for (Value value : values)
+            initial.add(value.balancedInitial(adv));
+        return new OrisonData(initial, uses.balancedInitial, uses.balancedLimit, rarity);
     }
 
     public float rarity(JsonConfigData config, String id) {
