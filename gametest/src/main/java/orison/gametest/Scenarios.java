@@ -11,7 +11,6 @@ import java.util.Set;
 import java.util.TreeSet;
 import java.util.UUID;
 import java.util.function.Consumer;
-import java.util.function.IntSupplier;
 import java.util.function.Predicate;
 import java.util.function.Supplier;
 import java.util.function.ToIntFunction;
@@ -805,51 +804,55 @@ public final class Scenarios {
 
     /** In the Balanced preset, Spike deals no damage and triggers 2 times per combat. */
     private static Scenario balancedSpike(boolean adv, int thorns) {
-        return balanced("Spike", adv, "Thorns " + signed(thorns) + ", " + signed(thorns) + ", +0",
-                () -> amount(player(), ThornsPower.POWER_ID), () -> useText("FINITE_BATTLE", 2, 0));
+        String change = "[" + signed(thorns) + "]";
+        return balanced("Spike", adv, "Thorns", change + ", " + change + ", [+0]",
+                () -> ints(amount(player(), ThornsPower.POWER_ID)), () -> useText("FINITE_BATTLE", 2, 0));
     }
 
     /** In the Balanced preset, Toxin does not trigger the Poison and has no use limit. */
     private static Scenario balancedToxin(boolean adv, int poison) {
-        return balanced("Toxin", adv, "Poison " + signed(poison) + ", " + signed(poison) + ", " + signed(poison),
-                () -> amount(enemy(), PoisonPower.POWER_ID), () -> useText("INFINITE"));
+        String change = onEachEnemy(poison);
+        return balanced("Toxin", adv, "Enemy Poison", change + ", " + change + ", " + change,
+                () -> eachEnemy(m -> amount(m, PoisonPower.POWER_ID)), () -> useText("INFINITE"));
     }
 
     /**
-     * Applies the Balanced preset with the buttons of the settings screen, then plays the same Defend 3 times. The
-     * expected text starts with the name of the power that the amount belongs to.
+     * Applies the Balanced preset with the buttons of the settings screen, then plays the same Defend 3 times.
+     *
+     * @param power the name of the power in the result
+     * @param expectedChanges the change of the amounts after each play, in the form of {@link #changes}
+     * @param amounts the amount of the power on each creature that gets it
      */
-    private static Scenario balanced(String orison, boolean adv, String expected, IntSupplier amount,
-            Supplier<String> usesText) {
+    private static Scenario balanced(String orison, boolean adv, String power, String expectedChanges,
+            Supplier<List<Integer>> amounts, Supplier<String> usesText) {
         Scenario scenario = new Scenario("common", orison, adv,
                 "Apply the Balanced preset. Play Defend with the Orison 3 times, return it to the hand after each play"
                         + " and check that the tooltip gives no percent",
-                expected + ", enemy HP +0")
+                power + " " + expectedChanges + ", enemy HP " + onEachEnemy(0))
                 .deck(s -> {
                     applyBalanced();
                     return defaultDeck();
                 })
                 .step(s -> {
-                    s.save("amounts", new ArrayList<Integer>(Arrays.asList(amount.getAsInt())));
-                    s.save("hp", enemy().currentHealth);
+                    s.save("changes", new ArrayList<String>());
+                    s.save("amounts", amounts.get());
+                    s.save("hp", eachEnemy(m -> m.currentHealth));
                     play(withOrison(s, new Defend_Red()));
                 });
         for (int i = 1; i < 3; i++)
             scenario.step(s -> {
-                s.<List<Integer>>get("amounts").add(amount.getAsInt());
+                s.<List<String>>get("changes").add(changes(s.get("amounts"), amounts.get()));
+                s.save("amounts", amounts.get());
                 play(takeOriginalFromDiscardPile());
             });
         return scenario.actual(s -> {
-            List<Integer> amounts = s.get("amounts");
-            amounts.add(amount.getAsInt());
-            List<String> changes = new ArrayList<>();
-            for (int i = 1; i < amounts.size(); i++)
-                changes.add(signed(amounts.get(i) - amounts.get(i - 1)));
+            List<String> changes = s.get("changes");
+            changes.add(changes(s.get("amounts"), amounts.get()));
             AbstractCard card = takeOriginalFromDiscardPile();
             player().discardPile.addToTop(card);
             String tooltip = orisonOf(card).additionalTooltips(card).get(0).description;
-            return expected.substring(0, expected.indexOf(' ') + 1) + String.join(", ", changes) + ", enemy HP "
-                    + signed(enemy().currentHealth - s.getInt("hp")) + tooltipError(card, usesText.get())
+            return power + " " + String.join(", ", changes) + ", enemy HP "
+                    + changes(s.get("hp"), eachEnemy(m -> m.currentHealth)) + tooltipError(card, usesText.get())
                     + (tooltip.contains("%") ? "; the tooltip gives a percent: " + tooltip : "");
         });
     }
