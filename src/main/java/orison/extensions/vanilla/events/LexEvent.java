@@ -7,6 +7,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.function.Supplier;
+import java.util.stream.Collectors;
 
 import com.megacrit.cardcrawl.cards.AbstractCard;
 import com.megacrit.cardcrawl.core.CardCrawlGame;
@@ -20,6 +21,7 @@ import orison.core.libs.OrisonOffer;
 import orison.core.libs.OrisonOfferScreen;
 import orison.extensions.vanilla.orisons.event.LexGenis;
 import orison.extensions.vanilla.orisons.event.LexVolis;
+import orison.utils.GeneralUtils;
 
 /** The player pays Max HP for one of the Lex Orisons, or much Max HP for all of them on different cards. */
 public class LexEvent extends AbstractImageEvent {
@@ -29,7 +31,10 @@ public class LexEvent extends AbstractImageEvent {
     private static final String[] DESCRIPTIONS = eventStrings.DESCRIPTIONS;
     private static final String[] OPTIONS = eventStrings.OPTIONS;
 
-    /** The Orisons of the event. Each one has two strings from {@link #FIRST_ORISON_TEXT}: its option and its prompt. */
+    /**
+     * The Orisons of the event. Each one has two strings of OPTIONS from {@link #FIRST_ORISON_TEXT}, its option and its
+     * prompt, and one string of DESCRIPTIONS from {@link #FIRST_ORISON_RESULT}.
+     */
     private static final List<Supplier<AbstractOrison>> ORISONS = Arrays.asList(LexGenis::new, LexVolis::new);
 
     // The indexes of OPTIONS.
@@ -38,6 +43,9 @@ public class LexEvent extends AbstractImageEvent {
     private static final int CONTINUE = 2;
     private static final int LOCKED = 3;
     private static final int FIRST_ORISON_TEXT = 4;
+
+    // An index of DESCRIPTIONS.
+    private static final int FIRST_ORISON_RESULT = 1;
 
     private static final int ONE_MAX_HP_PERCENT = 10;
     private static final int ALL_MAX_HP_PERCENT = 50;
@@ -57,8 +65,7 @@ public class LexEvent extends AbstractImageEvent {
     private final List<OrisonOffer> choices = new ArrayList<>();
 
     public LexEvent() {
-        // The event uses the image of Nourishing Mother until it has its own.
-        super(eventStrings.NAME, DESCRIPTIONS[0], makeEventPath("NourishingMother.png"));
+        super(eventStrings.NAME, DESCRIPTIONS[0], makeEventPath(GeneralUtils.removePrefix(ID) + ".png"));
         int cards = OrisonOfferScreen.cards().size();
         for (int i = 0; i < ORISONS.size(); i++)
             setOrisonOption(OPTIONS[FIRST_ORISON_TEXT + 2 * i], oneMaxHpLoss, 1, cards);
@@ -102,7 +109,8 @@ public class LexEvent extends AbstractImageEvent {
     private void pay(int maxHpLoss, String choice) {
         AbstractDungeon.player.decreaseMaxHealth(maxHpLoss);
         logMetricMaxHPLoss(ID, choice, maxHpLoss);
-        imageEventText.updateBodyText(DESCRIPTIONS[1]);
+        imageEventText.updateBodyText(toChoose.stream().map(i -> DESCRIPTIONS[FIRST_ORISON_RESULT + i])
+                .collect(Collectors.joining(" NL ")));
         imageEventText.clearAllDialogs();
         screen = CurScreen.SELECT;
         openNextScreen();

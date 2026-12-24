@@ -1,9 +1,10 @@
 {
   "${ModID}:LexEvent": {
-    "NAME": "Lex",
+    "NAME": "Enrollment Ceremony",
     "DESCRIPTIONS": [
-      "#r(Unfinished) NL The laws wait for your answer. Each of them asks for a part of your life.",
-      "#r(Unfinished) NL The law is written. Your body feels lighter than before."
+      "This certificate of enrollment has always lain at the bottom of your suitcase. You stroke its fine border, which seems gilded with the afterglow of the stars, and breathe in the faint scent of ink that only paper has. The crest of Mythag, like a radiant gate to the future, draws your longing eyes. As on that day, so today.",
+      "The mark of Genis is imprinted on your certificate. NL Thais entrusts Her hope to you. She will live with you in every world.",
+      "The mark of Volis is imprinted on your certificate. NL Through the mark, N is looking you over. NL N expects you to bring an ending that no one has ever dared to tell."
     ],
     "OPTIONS": [
       "[Take All] #gAttach #geach #gOrison #gto #ga #gdifferent #gcard. #rLose #r%d #rMax #rHP.",
