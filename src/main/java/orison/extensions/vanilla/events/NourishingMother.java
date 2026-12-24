@@ -3,9 +3,6 @@ package orison.extensions.vanilla.events;
 import java.util.ArrayList;
 import java.util.List;
 
-import org.apache.logging.log4j.LogManager;
-import org.apache.logging.log4j.Logger;
-
 import com.megacrit.cardcrawl.cards.AbstractCard;
 import com.megacrit.cardcrawl.cards.CardGroup;
 import com.megacrit.cardcrawl.cards.CardGroup.CardGroupType;
@@ -23,21 +20,16 @@ import com.megacrit.cardcrawl.events.AbstractEvent;
 import com.megacrit.cardcrawl.events.AbstractImageEvent;
 import com.megacrit.cardcrawl.events.GenericEventDialog;
 import com.megacrit.cardcrawl.localization.EventStrings;
-import com.megacrit.cardcrawl.vfx.UpgradeShineEffect;
 import com.megacrit.cardcrawl.vfx.cardManip.ShowCardAndObtainEffect;
-import com.megacrit.cardcrawl.vfx.cardManip.ShowCardBrieflyEffect;
 
 import static orison.core.OrisonMod.makeEventPath;
 import static orison.core.OrisonMod.makeID;
 import orison.core.abstracts.AbstractOrison;
-import orison.core.libs.OrisonGiver;
+import orison.core.libs.OrisonOffer;
 import orison.extensions.vanilla.orisons.event.Birth;
 import orison.utils.GeneralUtils;
-import orison.utils.OrisonHelper;
 
 public class NourishingMother extends AbstractImageEvent {
-
-    private static final Logger logger = LogManager.getLogger(NourishingMother.class);
 
     public static final String ID = makeID(NourishingMother.class.getSimpleName());
     private static final EventStrings eventStrings = CardCrawlGame.languagePack.getEventString(ID);
@@ -52,7 +44,9 @@ public class NourishingMother extends AbstractImageEvent {
     private CurScreen screen;
 
     private boolean orisonResult = false;
-    private CardGroup cardsToAttachOrison;
+    // The offers and their previews in the selection screen, in the same order.
+    private final List<OrisonOffer> offers = new ArrayList<>();
+    private final CardGroup cardsToSelect = new CardGroup(CardGroupType.UNSPECIFIED);
     private boolean adv = false;
 
     private static final int CARD_TO_ATTACH_BIRTH = 1;
@@ -62,8 +56,14 @@ public class NourishingMother extends AbstractImageEvent {
     public NourishingMother() {
         super(TITLE, DESCRIPTIONS[0], makeEventPath(GeneralUtils.removePrefix(ID) + ".png"));
         screen = CurScreen.INTRO;
-        this.imageEventText.setDialogOption(String.format(OPTIONS[0], CARD_TO_ATTACH_BIRTH, N_CURSE_MORE));
-        this.imageEventText.setDialogOption(String.format(OPTIONS[1], CARD_TO_ATTACH_BIRTH, N_CURSE_LESS));
+        // The player cannot close a selection screen that has no cards.
+        if (AbstractDungeon.player.masterDeck.group.stream().anyMatch(AbstractOrison::canAttachOrison)) {
+            this.imageEventText.setDialogOption(String.format(OPTIONS[0], CARD_TO_ATTACH_BIRTH, N_CURSE_MORE));
+            this.imageEventText.setDialogOption(String.format(OPTIONS[1], CARD_TO_ATTACH_BIRTH, N_CURSE_LESS));
+        } else {
+            this.imageEventText.setDialogOption(OPTIONS[4], true);
+            this.imageEventText.setDialogOption(OPTIONS[4], true);
+        }
         this.imageEventText.setDialogOption(String.format(OPTIONS[2]));
     }
 
@@ -73,28 +73,10 @@ public class NourishingMother extends AbstractImageEvent {
             case INTRO:
                 switch (buttonPressed) {
                     case 0:
-                        this.imageEventText.updateBodyText(DESCRIPTIONS[1]);
-                        this.adv = true;
-                        cardsToAttachOrison = getCardsToAttachBirth(adv);
-                        AbstractDungeon.gridSelectScreen.open(
-                                cardsToAttachOrison, 1, "Select a card to attach Adv. Birth",
-                                false, false, false, false);
-                        this.orisonResult = true;
-                        this.imageEventText.clearAllDialogs();
-                        this.imageEventText.setDialogOption(OPTIONS[3]);
-                        this.screen = CurScreen.RESULT;
+                        offerBirth(true, "Select a card to attach Adv. Birth");
                         break;
                     case 1:
-                        this.imageEventText.updateBodyText(DESCRIPTIONS[1]);
-                        this.adv = false;
-                        cardsToAttachOrison = getCardsToAttachBirth(adv);
-                        AbstractDungeon.gridSelectScreen.open(
-                                cardsToAttachOrison, 1, "Select a card to attach Birth",
-                                false, false, false, false);
-                        this.orisonResult = true;
-                        this.imageEventText.clearAllDialogs();
-                        this.imageEventText.setDialogOption(OPTIONS[3]);
-                        this.screen = CurScreen.RESULT;
+                        offerBirth(false, "Select a card to attach Birth");
                         break;
                     case 2:
                         this.openMap();
@@ -119,42 +101,29 @@ public class NourishingMother extends AbstractImageEvent {
             buttonEffect(GenericEventDialog.getSelectedOption());
     }
 
-    private CardGroup getCardsToAttachBirth(boolean adv) {
-        CardGroup group = new CardGroup(CardGroupType.UNSPECIFIED);
+    /** Opens the selection screen with each card of the deck that can get Birth. */
+    private void offerBirth(boolean adv, String prompt) {
+        this.adv = adv;
         for (AbstractCard c : AbstractDungeon.player.masterDeck.group)
-            if (AbstractOrison.canAttachOrison(c))
-                group.group.add(c.makeSameInstanceOf());
+            if (AbstractOrison.canAttachOrison(c)) {
+                OrisonOffer offer = new OrisonOffer(c, new Birth(adv));
+                offers.add(offer);
+                cardsToSelect.group.add(offer.preview());
+            }
+        AbstractDungeon.gridSelectScreen.open(cardsToSelect, 1, prompt, false, false, false, false);
+        this.orisonResult = true;
 
-        for (AbstractCard c : group.group) {
-            OrisonHelper.getOrisons(c)
-                    .forEach(o -> logger.info("card " + c.cardID + " has orison: " + o.identifier(c)));
-            OrisonGiver.show(c, new Birth(adv));
-        }
-
-        return group;
+        this.imageEventText.updateBodyText(DESCRIPTIONS[1]);
+        this.imageEventText.clearAllDialogs();
+        this.imageEventText.setDialogOption(OPTIONS[3]);
+        this.screen = CurScreen.RESULT;
     }
 
     private void attachLogic() {
         if (this.orisonResult && !AbstractDungeon.isScreenUp
                 && !AbstractDungeon.gridSelectScreen.selectedCards.isEmpty()) {
-            AbstractCard c = AbstractDungeon.gridSelectScreen.selectedCards.get(0);
-
-            AbstractCard cardToAttach = null;
-            for (AbstractCard tmpCard : AbstractDungeon.player.masterDeck.group) {
-                if (AbstractOrison.canAttachOrison(tmpCard) && tmpCard.uuid.equals(c.uuid)) {
-                    cardToAttach = tmpCard;
-                    break;
-                }
-            }
-            if (cardToAttach == null) {
-                logMetricIgnored(TITLE);
-                return;
-            }
-            OrisonGiver.attach(cardToAttach, new Birth(adv));
-            AbstractDungeon.topLevelEffects.add(
-                    new ShowCardBrieflyEffect(cardToAttach.makeStatEquivalentCopy(),
-                            Settings.WIDTH / 4F, Settings.HEIGHT / 2F));
-            AbstractDungeon.topLevelEffects.add(new UpgradeShineEffect(Settings.WIDTH / 4F, Settings.HEIGHT / 2F));
+            AbstractCard selected = AbstractDungeon.gridSelectScreen.selectedCards.get(0);
+            offers.get(cardsToSelect.group.indexOf(selected)).take(Settings.WIDTH / 4F, Settings.HEIGHT / 2F);
             AbstractDungeon.gridSelectScreen.selectedCards.clear();
             this.orisonResult = false;
 

@@ -29,6 +29,8 @@ import com.megacrit.cardcrawl.core.CardCrawlGame;
 import com.megacrit.cardcrawl.core.CardCrawlGame.GameMode;
 import com.megacrit.cardcrawl.core.Settings;
 import com.megacrit.cardcrawl.dungeons.AbstractDungeon;
+import com.megacrit.cardcrawl.events.AbstractEvent;
+import com.megacrit.cardcrawl.events.GenericEventDialog;
 import com.megacrit.cardcrawl.helpers.ModHelper;
 import com.megacrit.cardcrawl.helpers.RelicLibrary;
 import com.megacrit.cardcrawl.helpers.TipTracker;
@@ -39,9 +41,12 @@ import com.megacrit.cardcrawl.rooms.AbstractRoom;
 import com.megacrit.cardcrawl.rooms.CampfireUI;
 import com.megacrit.cardcrawl.rooms.MonsterRoom;
 import com.megacrit.cardcrawl.rooms.RestRoom;
+import com.megacrit.cardcrawl.ui.buttons.LargeDialogOptionButton;
 import com.megacrit.cardcrawl.vfx.campfire.CampfireSmithEffect;
+import com.megacrit.cardcrawl.vfx.cardManip.ShowCardAndObtainEffect;
 
 import basemod.BaseMod;
+import basemod.ReflectionHacks;
 import basemod.interfaces.PostInitializeSubscriber;
 import basemod.interfaces.PostUpdateSubscriber;
 
@@ -193,7 +198,7 @@ public class GameTest implements PostInitializeSubscriber, PostUpdateSubscriber 
                 boolean entered = AbstractDungeon.getCurrRoom() != previousRoom;
                 // An end of the combat that no step waits for stops the scenario.
                 boolean ended = entered && wait != Scenario.Wait.COMBAT_WON && wait != Scenario.Wait.REWARDS
-                        && combatEnded();
+                        && wait != Scenario.Wait.CARD_REWARD && combatEnded();
                 boolean ready = entered && Mouse.idle() && reached(wait);
                 // stable() counts frames for one condition, so each frame calls it once.
                 if (!stable(ended || ready)) {
@@ -366,6 +371,10 @@ public class GameTest implements PostInitializeSubscriber, PostUpdateSubscriber 
                 return campfireOpen();
             case REST_DONE:
                 return restDone();
+            case EVENT:
+                return eventOpen();
+            case CARD_REWARD:
+                return cardRewardOpen();
             case REWARDS:
                 return rewardsShown();
             default:
@@ -406,6 +415,30 @@ public class GameTest implements PostInitializeSubscriber, PostUpdateSubscriber 
                 && !CampfireUI.hidden
                 && !campfire.somethingSelected
                 && !AbstractDungeon.isScreenUp;
+    }
+
+    /** True when the player can choose an option of an event, and each card that the event gave is in the deck. */
+    private static boolean eventOpen() {
+        if (!inDungeon() || AbstractDungeon.isScreenUp)
+            return false;
+        AbstractEvent event = AbstractDungeon.getCurrRoom().event;
+        // An option takes no click until it is shown.
+        return event != null
+                && event.waitTimer <= 0
+                && GenericEventDialog.waitForInput
+                && !event.imageEventText.optionList.isEmpty()
+                && event.imageEventText.optionList.stream().allMatch(o ->
+                        ReflectionHacks.<Float>getPrivate(o, LargeDialogOptionButton.class, "animTimer") <= 0)
+                && AbstractDungeon.effectList.stream().noneMatch(e -> e instanceof ShowCardAndObtainEffect);
+    }
+
+    /** True when the cards of a reward are at their places. They start on top of each other. */
+    private static boolean cardRewardOpen() {
+        return inDungeon()
+                && AbstractDungeon.isScreenUp
+                && AbstractDungeon.screen == AbstractDungeon.CurrentScreen.CARD_REWARD
+                && AbstractDungeon.cardRewardScreen.rewardGroup.stream()
+                        .allMatch(c -> c.current_x == c.target_x && c.current_y == c.target_y);
     }
 
     /** True when the combat rewards show after the player won the combat. */

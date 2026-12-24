@@ -2,7 +2,6 @@ package orison.core.rewards;
 
 import static orison.core.OrisonMod.makeRewardPath;
 
-import java.util.ArrayList;
 import java.util.List;
 
 import org.apache.logging.log4j.LogManager;
@@ -16,6 +15,7 @@ import basemod.Pair;
 import orison.core.abstracts.AbstractOrison;
 import orison.core.abstracts.AbstractOrisonReward;
 import orison.core.libs.OrisonGiver;
+import orison.core.libs.OrisonOffer;
 import orison.core.patches.RewardTypePatch;
 import orison.core.savables.OrisonRng;
 import orison.utils.OrisonHelper;
@@ -42,33 +42,30 @@ public class RandomOrisonReward extends AbstractOrisonReward {
         this.adv = adv;
 
         Pair<List<AbstractCard>, List<AbstractCard>> cardsRolled = getCardsWithoutOrisonFirst(
-                AbstractDungeon.player.masterDeck.group, amount, OrisonRng.get());
-        List<AbstractCard> noOrisoCards = cardsRolled.getKey();
-        List<AbstractCard> withOrisoCards = cardsRolled.getValue();
+                AbstractDungeon.player.masterDeck.group, amount, adv, OrisonRng.get());
+        List<AbstractCard> noOrisonCards = cardsRolled.getKey();
+        List<AbstractCard> withOrisonCards = cardsRolled.getValue();
 
-        orisons = OrisonGiver.roll(adv, noOrisoCards.size());
-        orisons.forEach(o -> logger.info("Rolled orison: " + o.id + " on no-orison card"));
+        // The roll has no Orison if no Orison in the pool has a rarity above 0.
+        List<AbstractOrison> newOrisons = OrisonGiver.roll(adv, noOrisonCards.size());
+        for (int i = 0; i < newOrisons.size(); i++)
+            addOffer(noOrisonCards.get(i), newOrisons.get(i));
 
-        for (AbstractCard c : withOrisoCards) {
+        for (AbstractCard c : withOrisonCards) {
             List<AbstractOrison> oldOrisons = OrisonHelper.getOrisons(c);
             oldOrisons.forEach(o -> logger.info("card " + c.cardID + " has orison: " + o.identifier(c)));
             // The advanced chance below can only make the form go up, so the Orison stays a change.
-            AbstractOrison newOrison = OrisonGiver.rollReplacement(adv, oldOrisons);
-            if (newOrison == null) {
-                logger.error("No orison to roll on with-orison card: " + c.cardID);
-                continue;
-            }
-            logger.info("Rolled orison: " + newOrison.id + " on with-orison card: " + c.cardID);
-            orisons.add(newOrison);
+            addOffer(c, OrisonGiver.rollReplacement(adv, oldOrisons));
         }
 
-        cardsToApplyOrison = new ArrayList<>();
-        cardsToApplyOrison.addAll(noOrisoCards);
-        cardsToApplyOrison.addAll(withOrisoCards);
-
-        for (AbstractOrison o : orisons) {
-            if (!o.adv)
-                o.adv = OrisonRng.get().randomBoolean(advChance);
+        for (OrisonOffer offer : offers) {
+            if (!offer.orison.adv)
+                offer.orison.adv = OrisonRng.get().randomBoolean(advChance);
         }
+    }
+
+    private void addOffer(AbstractCard card, AbstractOrison orison) {
+        logger.info("Rolled orison: " + orison.id + " on card: " + card.cardID);
+        offers.add(new OrisonOffer(card, orison));
     }
 }
