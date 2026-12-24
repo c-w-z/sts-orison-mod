@@ -159,6 +159,9 @@
       "이 카드를 사용한 후, 뽑을 카드 더미나 버린 카드 더미에서 카드를 #b%d장 선택해 #y강화합니다."
     ]
   },
+  "${ModID}:ForgingAction": {
+    "TEXT": ["강화할 카드를 %d장 선택하십시오", "강화할 카드를 %d장 선택하십시오"]
+  },
   "${ModID}:Healing": {
     "TEXT": [
       "회복 [${ModID}:HealingIcon]",

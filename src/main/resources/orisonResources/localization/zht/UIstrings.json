@@ -149,6 +149,9 @@
       "打出後選擇 #y升級 #b%d 張抽牌堆或棄牌堆中的牌。"
     ]
   },
+  "${ModID}:ForgingAction": {
+    "TEXT": ["選擇%d張牌升級", "選擇%d張牌升級"]
+  },
   "${ModID}:Healing": {
     "TEXT": [
       "治癒 [${ModID}:HealingIcon]",

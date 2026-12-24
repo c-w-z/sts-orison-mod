@@ -73,10 +73,10 @@ public class NourishingMother extends AbstractImageEvent {
             case INTRO:
                 switch (buttonPressed) {
                     case 0:
-                        offerBirth(true, "Select a card to attach Adv. Birth");
+                        offerBirth(true, OPTIONS[5]);
                         break;
                     case 1:
-                        offerBirth(false, "Select a card to attach Birth");
+                        offerBirth(false, OPTIONS[6]);
                         break;
                     case 2:
                         this.openMap();
