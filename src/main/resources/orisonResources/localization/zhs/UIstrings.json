@@ -20,7 +20,7 @@
       "CLASSIC": "经典",
       "CLASSIC_DETAIL": "保留原版掉落率和刻印数值。",
       "BALANCED": "平衡",
-      "BALANCED_DETAIL": "降低刻印和高级刻印的掉落率。",
+      "BALANCED_DETAIL": "降低掉落率，并削弱部分刻印或限制其使用次数。",
       "CUSTOM_1": "自定义 1",
       "CUSTOM_2": "自定义 2",
       "OCCUPIED": "已有配置",
@@ -214,6 +214,7 @@
     "TEXT": [
       "尖刺 [${ModID}:SpikeIcon]",
       "高级尖刺 [${ModID}:AdvSpikeIcon]",
+      "打出后获得 #b%d 层 #y荆棘 。",
       "打出后获得 #b%d 层 #y荆棘 ，对所有敌人造成 #b%d%% #y荆棘 的反击伤害。"
     ]
   },
@@ -221,6 +222,7 @@
     "TEXT": [
       "毒素 [${ModID}:ToxinIcon]",
       "高级毒素 [${ModID}:AdvToxinIcon]",
+      "打出后对所有敌人施加 #b%d 层 #y中毒 。",
       "打出后对所有敌人施加 #b%d 层 #y中毒 ，触发所有敌人 #b%d%% 的 #y中毒 。"
     ]
   },

@@ -40,7 +40,7 @@ public class OrisonSettingsTest {
             checkDefaults(settings, id, classic, false);
             checkDefaults(settings, id, classic, true);
         }
-        SettingsStore store = new SettingsStore(file, classic);
+        SettingsStore store = new SettingsStore(file, classic, classic);
         store.edit(config -> {
             for (int i = 0; i < ALL.size(); i++) {
                 String id = "orison:" + i;
@@ -49,7 +49,7 @@ public class OrisonSettingsTest {
             }
         });
         assertFalse(store.hasError());
-        JsonConfigData saved = new SettingsStore(file, classic).active();
+        JsonConfigData saved = new SettingsStore(file, classic, classic).active();
         for (int i = 0; i < ALL.size(); i++) {
             String id = "orison:" + i;
             OrisonSettings settings = ALL.get(i);

@@ -32,12 +32,13 @@ final class SettingsStore {
     private boolean saveFailed;
     private int revision;
 
-    SettingsStore(Path file, JsonConfigData classic) {
+    /** @param balanced the Balanced values of the Orisons. This constructor sets its Balanced global settings. */
+    SettingsStore(Path file, JsonConfigData classic, JsonConfigData balanced) {
         this.file = file;
         this.classic = classic;
-        balanced = classic.copy();
+        this.balanced = balanced.copy();
         for (GlobalSetting setting : GlobalSetting.all())
-            setting.applyBalanced(balanced);
+            setting.applyBalanced(this.balanced);
         state = new Snapshot(classic.copy(), Preset.CLASSIC, new JsonConfigData[2], 0);
 
         try (Reader reader = Files.newBufferedReader(file, StandardCharsets.UTF_8)) {
@@ -73,7 +74,8 @@ final class SettingsStore {
     }
 
     private void fillDefaults(Snapshot snapshot) {
-        snapshot.active.fillDefaults(classic);
+        // An Orison that the file does not have, for example from a new mod, gets the values of the preset in use.
+        snapshot.active.fillDefaults(snapshot.activePreset == Preset.BALANCED ? balanced : classic);
         if (snapshot.customSlots == null)
             snapshot.customSlots = new JsonConfigData[2];
         else if (snapshot.customSlots.length != 2)

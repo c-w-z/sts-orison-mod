@@ -22,7 +22,8 @@ import orison.core.configs.OrisonSettings.Value;
 public class Might extends AbstractOrison {
 
     public static final class Config {
-        public static final OrisonSettings SETTINGS = OrisonSettings.common(1F, Uses.EDITABLE,
+        public static final OrisonSettings SETTINGS = OrisonSettings.common(1F,
+                Uses.EDITABLE.balanced(UseType.FINITE_BATTLE, 2),
                 new Value(1, 2));
     }
 

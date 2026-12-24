@@ -23,8 +23,9 @@ import orison.core.configs.OrisonSettings.Value;
 public class Spike extends AbstractOrison {
 
     public static final class Config {
-        public static final OrisonSettings SETTINGS = OrisonSettings.common(1F, Uses.EDITABLE,
-                new Value(3, 6, 0, 20), new Value(25, 50, 0, 100));
+        public static final OrisonSettings SETTINGS = OrisonSettings.common(1F,
+                Uses.EDITABLE.balanced(UseType.FINITE_BATTLE, 2),
+                new Value(3, 6, 0, 20), new Value(25, 50, 0, 100).balanced(0, 0));
     }
 
     public static final String ID = makeID(Spike.class.getSimpleName());
@@ -42,7 +43,9 @@ public class Spike extends AbstractOrison {
     protected void takeEffectOnUse(AbstractCard card, AbstractCreature target, UseCardAction action) {
         addToBot(new ApplyPowerAction(AbstractDungeon.player, AbstractDungeon.player,
                 new ThornsPower(AbstractDungeon.player, getModifiedValue(0))));
-        addToBot(new InvokeSpikeToAllEnemiesAction(AbstractDungeon.player, getModifiedValue(1)));
+        int percent = getModifiedValue(1);
+        if (percent > 0)
+            addToBot(new InvokeSpikeToAllEnemiesAction(AbstractDungeon.player, percent));
     }
 
     @Override
@@ -57,6 +60,9 @@ public class Spike extends AbstractOrison {
 
     @Override
     public String getDescription() {
-        return String.format(uiStrings.TEXT[2], getModifiedValue(0), getModifiedValue(1));
+        int percent = getModifiedValue(1);
+        if (percent <= 0)
+            return String.format(uiStrings.TEXT[2], getModifiedValue(0));
+        return String.format(uiStrings.TEXT[3], getModifiedValue(0), percent);
     }
 }

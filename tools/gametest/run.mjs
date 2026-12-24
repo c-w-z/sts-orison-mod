@@ -23,7 +23,8 @@ Options:
   --harness <jar>      The test mod. Default: gametest/target/orison-gametest.jar.
   --suite <name>       classic: each Orison with the default settings of the build. custom: each
                        Orison with custom values, use types and use limits that the scenarios
-                       save as the settings screen does. Default: classic.
+                       save as the settings screen does, and some Orisons with the Balanced
+                       preset. Default: classic.
   --only <orison>      Play only the scenarios of this Orison. Give the simple class name of the
                        Orison, as in the report, for example Bastion. Default: all scenarios.
   --timeout <seconds>  Stop the game after this time. Default: 1200.
