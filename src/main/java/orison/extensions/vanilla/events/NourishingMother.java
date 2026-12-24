@@ -4,8 +4,6 @@ import java.util.ArrayList;
 import java.util.List;
 
 import com.megacrit.cardcrawl.cards.AbstractCard;
-import com.megacrit.cardcrawl.cards.CardGroup;
-import com.megacrit.cardcrawl.cards.CardGroup.CardGroupType;
 import com.megacrit.cardcrawl.cards.curses.Clumsy;
 import com.megacrit.cardcrawl.cards.curses.Decay;
 import com.megacrit.cardcrawl.cards.curses.Doubt;
@@ -24,8 +22,8 @@ import com.megacrit.cardcrawl.vfx.cardManip.ShowCardAndObtainEffect;
 
 import static orison.core.OrisonMod.makeEventPath;
 import static orison.core.OrisonMod.makeID;
-import orison.core.abstracts.AbstractOrison;
 import orison.core.libs.OrisonOffer;
+import orison.core.libs.OrisonOfferScreen;
 import orison.extensions.vanilla.orisons.event.Birth;
 import orison.utils.GeneralUtils;
 
@@ -43,10 +41,7 @@ public class NourishingMother extends AbstractImageEvent {
 
     private CurScreen screen;
 
-    private boolean orisonResult = false;
-    // The offers and their previews in the selection screen, in the same order.
-    private final List<OrisonOffer> offers = new ArrayList<>();
-    private final CardGroup cardsToSelect = new CardGroup(CardGroupType.UNSPECIFIED);
+    private final OrisonOfferScreen offerScreen = new OrisonOfferScreen();
     private boolean adv = false;
 
     private static final int CARD_TO_ATTACH_BIRTH = 1;
@@ -57,7 +52,7 @@ public class NourishingMother extends AbstractImageEvent {
         super(TITLE, DESCRIPTIONS[0], makeEventPath(GeneralUtils.removePrefix(ID) + ".png"));
         screen = CurScreen.INTRO;
         // The player cannot close a selection screen that has no cards.
-        if (AbstractDungeon.player.masterDeck.group.stream().anyMatch(AbstractOrison::canAttachOrison)) {
+        if (!OrisonOfferScreen.cards().isEmpty()) {
             this.imageEventText.setDialogOption(String.format(OPTIONS[0], CARD_TO_ATTACH_BIRTH, N_CURSE_MORE));
             this.imageEventText.setDialogOption(String.format(OPTIONS[1], CARD_TO_ATTACH_BIRTH, N_CURSE_LESS));
         } else {
@@ -104,14 +99,7 @@ public class NourishingMother extends AbstractImageEvent {
     /** Opens the selection screen with each card of the deck that can get Birth. */
     private void offerBirth(boolean adv, String prompt) {
         this.adv = adv;
-        for (AbstractCard c : AbstractDungeon.player.masterDeck.group)
-            if (AbstractOrison.canAttachOrison(c)) {
-                OrisonOffer offer = new OrisonOffer(c, new Birth(adv));
-                offers.add(offer);
-                cardsToSelect.group.add(offer.preview());
-            }
-        AbstractDungeon.gridSelectScreen.open(cardsToSelect, 1, prompt, false, false, false, false);
-        this.orisonResult = true;
+        offerScreen.open(OrisonOfferScreen.cards(), () -> new Birth(adv), prompt);
 
         this.imageEventText.updateBodyText(DESCRIPTIONS[1]);
         this.imageEventText.clearAllDialogs();
@@ -120,12 +108,9 @@ public class NourishingMother extends AbstractImageEvent {
     }
 
     private void attachLogic() {
-        if (this.orisonResult && !AbstractDungeon.isScreenUp
-                && !AbstractDungeon.gridSelectScreen.selectedCards.isEmpty()) {
-            AbstractCard selected = AbstractDungeon.gridSelectScreen.selectedCards.get(0);
-            offers.get(cardsToSelect.group.indexOf(selected)).take(Settings.WIDTH / 4F, Settings.HEIGHT / 2F);
-            AbstractDungeon.gridSelectScreen.selectedCards.clear();
-            this.orisonResult = false;
+        OrisonOffer choice = offerScreen.choice();
+        if (choice != null) {
+            choice.take(Settings.WIDTH / 4F, Settings.HEIGHT / 2F);
 
             List<String> obtainCurses = new ArrayList<>();
             for (int i = 0; i < (adv ? N_CURSE_MORE : N_CURSE_LESS); i++) {
