@@ -66,6 +66,7 @@ However, all included art, text, and other media assets are excluded from this l
   - 淸淸梓燃 — 模組建議、部分遺物的風味文字
   - 银河行星 — 部分遺物的風味文字
   - 十三月新聞台 — 部分遺物的風味文字
+- **moviejw** — 韓文翻譯
 - **MegaCrit** — Slay the Spire
 - **BaseMod / ModTheSpire 社群** — 技術支援與模組框架
 
