@@ -332,7 +332,7 @@ public final class Scenarios {
             if (event != null)
                 event.render(sb);
             super.render(sb);
-            // The game draws the dialog itself only in an EventRoom.
+            // The game draws the dialog itself only in an EventRoom, a NeowRoom and a VictoryRoom.
             renderEventTexts(sb);
         }
     }

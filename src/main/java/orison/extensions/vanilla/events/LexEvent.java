@@ -74,7 +74,7 @@ public class LexEvent extends AbstractImageEvent {
             imageEventText.setDialogOption(String.format(OPTIONS[LOCKED], cardsNeeded), true);
     }
 
-    /** Rounds up, but leaves 1 Max HP, as the events of the game do. */
+    /** Rounds up, but leaves 1 Max HP, as Ghosts and Vampires of the game do. */
     private static int maxHpLoss(int percent) {
         int maxHealth = AbstractDungeon.player.maxHealth;
         return Math.min((maxHealth * percent + 99) / 100, maxHealth - 1);
