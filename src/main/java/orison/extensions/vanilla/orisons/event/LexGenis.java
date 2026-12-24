@@ -39,7 +39,7 @@ public class LexGenis extends AbstractOrison {
     }
 
     public LexGenis(boolean adv) {
-        super(ID, Config.SETTINGS, true, false, adv);
+        super(ID, Config.SETTINGS, true, true, adv);
     }
 
     @Override
