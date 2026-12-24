@@ -22,6 +22,7 @@ import com.megacrit.cardcrawl.actions.common.InstantKillAction;
 import com.megacrit.cardcrawl.actions.utility.NewQueueCardAction;
 import com.megacrit.cardcrawl.cards.AbstractCard;
 import com.megacrit.cardcrawl.cards.CardGroup;
+import com.megacrit.cardcrawl.cards.colorless.BandageUp;
 import com.megacrit.cardcrawl.cards.red.Anger;
 import com.megacrit.cardcrawl.cards.red.Bash;
 import com.megacrit.cardcrawl.cards.red.Cleave;
@@ -55,6 +56,7 @@ import com.megacrit.cardcrawl.rooms.MonsterRoomElite;
 import com.megacrit.cardcrawl.rooms.RestRoom;
 import com.megacrit.cardcrawl.rooms.ShopRoom;
 import com.megacrit.cardcrawl.rooms.TreasureRoom;
+import com.megacrit.cardcrawl.saveAndContinue.SaveFile;
 import com.megacrit.cardcrawl.ui.campfire.AbstractCampfireOption;
 import com.megacrit.cardcrawl.ui.campfire.SmithOption;
 import com.megacrit.cardcrawl.ui.panels.EnergyPanel;
@@ -69,6 +71,7 @@ import orison.core.abstracts.AbstractOrisonReward;
 import orison.core.configs.JsonConfig;
 import orison.core.configs.JsonConfigData;
 import orison.core.interfaces.OrisonExtension;
+import orison.core.libs.OrisonGiver;
 import orison.core.rewards.RandomAdvOrisonReward;
 import orison.core.rewards.RandomOrisonReward;
 
@@ -128,7 +131,38 @@ public final class Scenarios {
         all.add(rewardsOfRooms());
         all.add(rewardsWithRelics());
         all.add(rewardOfCombat());
+        all.add(settingKeepsOldOrison());
         return all;
+    }
+
+    /* ========== Settings ========== */
+
+    /**
+     * The settings for the cards that an Orison can be attached to limit only new Orisons. A save takes the Orisons
+     * from the deck and adds them again in the same way as a load.
+     */
+    private static Scenario settingKeepsOldOrison() {
+        String setup = "Deck: Bandage Up with the Orison and 4 Defend. Do not allow Orisons on Colorless cards. Copy"
+                + " the Bandage Up, make a save, and give a random Orison to a new Bandage Up";
+        String expected = "Orison on the copy: yes, in the deck after the save: yes, on the new card: no";
+        return new Scenario("common", "Bastion", false, setup, expected)
+                .deck(s -> deck(withOrison(s, new BandageUp()), 4))
+                .step(s -> {
+                    AbstractCard card = find(player().masterDeck, Scenarios::hasOrison);
+                    boolean old = JsonConfig.getConfig().CAN_ATTACH_ON_COLORLESS;
+                    try {
+                        JsonConfig.edit(c -> c.CAN_ATTACH_ON_COLORLESS = false);
+                        String copy = yesNo(hasOrison(card.makeStatEquivalentCopy()));
+                        new SaveFile(SaveFile.SaveType.ENTER_ROOM);
+                        AbstractCard newCard = new BandageUp();
+                        OrisonGiver.attachRandom(newCard);
+                        s.save("result", "Orison on the copy: " + copy + ", in the deck after the save: "
+                                + yesNo(hasOrison(card)) + ", on the new card: " + yesNo(hasOrison(newCard)));
+                    } finally {
+                        JsonConfig.edit(c -> c.CAN_ATTACH_ON_COLORLESS = old);
+                    }
+                })
+                .actual(s -> s.get("result"));
     }
 
     /* ========== Relics ========== */

@@ -67,7 +67,7 @@ public final class OrisonGiver {
         return orisons.isEmpty() ? null : orisons.get(0);
     }
 
-    /** Attaches a new Orison to a card. */
+    /** Attaches a new Orison to a card. The caller checks {@link AbstractOrison#canAttachOrison}. */
     public static void attach(AbstractCard card, AbstractOrison orison) {
         obtain(orison);
         CardModifierManager.addModifier(card, orison);
