@@ -216,8 +216,9 @@ public final class Scenarios {
     }
 
     /**
-     * A room with the event that the scenario gives. It does what EventRoom does. The game replaces an EventRoom that
-     * the player enters with a room that it rolls, so this class does not extend EventRoom.
+     * A room with the event that the scenario gives. It does what an event without a combat needs from EventRoom. The
+     * game replaces an EventRoom that the player enters with a room that it rolls, so this class does not extend
+     * EventRoom.
      */
     private static final class TestEventRoom extends AbstractRoom {
         private final Supplier<AbstractEvent> newEvent;
@@ -413,18 +414,24 @@ public final class Scenarios {
 
     /**
      * The Orison reward that ReEvolution adds after an Elite fight draws from the Advanced pool. It uses the rarity
-     * that the settings screen sets, which is the rarity of the normal form. The scenario puts the rarities back.
+     * that the settings screen sets, which is the rarity of the normal form. An Advanced Orison can replace the normal
+     * form of the same Orison. The scenario puts the rarities back.
      */
     private static Scenario advancedRewardRarity() {
         int cards = 5;
-        String setup = "Rarity: Bastion 1, each other common Orison 0. Deck: " + cards + " Strike. Roll an Advanced"
-                + " Orison reward for " + cards + " cards";
+        int normalBastions = 2;
+        String setup = "Rarity: Bastion 1, each other common Orison 0. Deck: " + cards + " Strike, " + normalBastions
+                + " of them with a normal Bastion. Roll an Advanced Orison reward for " + cards + " cards";
         String expected = "New Orisons " + cards + ", Bastion " + cards + ", Advanced " + cards;
         return new Scenario("common", "Bastion", true, setup, expected)
                 .deck(s -> {
                     List<AbstractCard> deck = new ArrayList<>();
-                    for (int i = 0; i < cards; i++)
-                        deck.add(new Strike_Red());
+                    for (int i = 0; i < cards; i++) {
+                        AbstractCard strike = new Strike_Red();
+                        if (i < normalBastions)
+                            CardModifierManager.addModifier(strike, OrisonLib.getOrison(s.newOrison().id, false));
+                        deck.add(strike);
+                    }
                     return deck;
                 })
                 .step(s -> {
